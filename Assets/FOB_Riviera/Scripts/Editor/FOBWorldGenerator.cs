@@ -114,6 +114,11 @@ namespace FOBRiviera.EditorTools
 
                 AssetDatabase.SaveAssets();
 
+                // Persist all TerrainData and generated alpha textures before
+                // SetNeighbors causes Unity to reload adjacent terrain assets.
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+
                 for (int z = 0; z < countZ; z++)
                 for (int x = 0; x < countX; x++)
                 {
