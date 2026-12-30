@@ -31,10 +31,11 @@ namespace FOBRiviera.EditorTools
             EnsureFolder(Root + "/Terrain", "Generated");
             EnsureFolder(Root, "Scenes");
 
-            DeleteGeneratedTerrainAssets();
+            // Remove scene objects before deleting the TerrainData assets they reference.
             GameObject oldRoot = GameObject.Find("FOB_RIVIERA_WORLD_GENERATED");
             if (oldRoot != null)
                 Object.DestroyImmediate(oldRoot);
+            DeleteGeneratedTerrainAssets();
 
             FOBWorldConfig config = FindOrCreateConfig();
             int countX = Mathf.Max(1, config.sectorsX);
@@ -130,7 +131,7 @@ namespace FOBRiviera.EditorTools
             if (cameraObject != null)
             {
                 cameraObject.transform.position = new Vector3(75000f, 9000f, -25000f);
-                cameraObject.transform.rotation = Quaternion.Euler(18f, 0f, 0f);
+                cameraObject.transform.rotation = Quaternion.Euler(5.1f, 0f, 0f);
                 Camera camera = cameraObject.GetComponent<Camera>();
                 camera.farClipPlane = 200000f;
             }
@@ -284,11 +285,16 @@ namespace FOBRiviera.EditorTools
             if (shader == null) shader = Shader.Find("Standard");
             if (shader != null)
             {
-                Material material = new Material(shader);
-                material.name = "FOB_Sea_Blue_Blockout";
-                material.color = new Color(0.035f, 0.22f, 0.32f, 1f);
                 string materialPath = TerrainFolder + "/FOB_Sea_Blockout.mat";
-                AssetDatabase.CreateAsset(material, materialPath);
+                Material material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+                if (material == null)
+                {
+                    material = new Material(shader);
+                    material.name = "FOB_Sea_Blue_Blockout";
+                    AssetDatabase.CreateAsset(material, materialPath);
+                }
+
+                material.color = new Color(0.035f, 0.22f, 0.32f, 1f);
                 water.GetComponent<Renderer>().sharedMaterial = material;
             }
         }
