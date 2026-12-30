@@ -45,6 +45,7 @@ namespace FOBRiviera.EditorTools
             const float terrainBase = -150f;
             const float terrainHeight = 2450f;
 
+            TerrainLayer groundLayer = CreateGroundLayer();
             GameObject worldRoot = new GameObject("FOB_RIVIERA_WORLD_GENERATED");
             Terrain[,] terrains = new Terrain[countX, countZ];
 
@@ -80,6 +81,7 @@ namespace FOBRiviera.EditorTools
                         }
 
                         data.SetHeights(0, 0, heights);
+                        data.terrainLayers = new[] { groundLayer };
                         string assetPath = $"{TerrainFolder}/FOB_Terrain_{x}_{z}.asset";
                         AssetDatabase.CreateAsset(data, assetPath);
 
@@ -184,35 +186,71 @@ namespace FOBRiviera.EditorTools
         {
             float nx = x / worldX;
             float nz = z / worldZ;
-
-            // Fictional coastline: sea on the south, broad bays and headlands.
-            float coastLine = 0.16f + 0.035f * Mathf.Sin(nx * 11f) + 0.018f * Mathf.Sin(nx * 27f + 1.4f);
-            float inland = Mathf.InverseLerp(coastLine - 0.025f, coastLine + 0.12f, nz);
-
-            float hills = FractalNoise(x, z, 0.000075f, 5, 2.03f, 0.48f);
-            float detail = FractalNoise(x + 17000f, z - 9000f, 0.00042f, 4, 2.1f, 0.5f);
-
-            // Higher relief toward the northern inland edge, with a mountainous spine.
-            float mountainSpine = Mathf.Exp(-Mathf.Pow((nz - (0.72f + 0.08f * Mathf.Sin(nx * 8f))) / 0.19f, 2f));
-            float mountainNoise = FractalNoise(x - 43000f, z + 21000f, 0.00016f, 5, 2.0f, 0.52f);
-
-            float elevation = -45f
-                + inland * (90f + hills * 250f + detail * 55f)
-                + mountainSpine * (250f + mountainNoise * 1050f);
-
-            // A few inland valleys and lower coastal plains.
-            float valleyA = Mathf.Exp(-Mathf.Pow((nx - 0.34f) / 0.055f, 2f)) * Mathf.Exp(-Mathf.Pow((nz - 0.57f) / 0.34f, 2f));
-            float valleyB = Mathf.Exp(-Mathf.Pow((nx - 0.73f) / 0.07f, 2f)) * Mathf.Exp(-Mathf.Pow((nz - 0.61f) / 0.3f, 2f));
-            elevation -= (valleyA + valleyB) * 170f;
-
-            // Low-amplitude coast irregularity, with sea floor kept below sea level.
-            elevation += (detail - 0.5f) * 24f;
-            if (nz < coastLine)
-                elevation = Mathf.Lerp(-85f, Mathf.Min(12f, elevation), Mathf.InverseLerp(coastLine - 0.045f, coastLine + 0.015f, nz));
-
-            return Mathf.Clamp(elevation, -120f, 2100f);
+            float coastLine = 0.145f + 0.035f * Mathf.Sin(nx * 10.5f) + 0.022f * Mathf.Sin(nx * 24f + 1.1f);
+            float inland = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(coastLine - 0.012f, coastLine + 0.10f, nz));
+            float broad = FractalNoise(x + 12000f, z - 8000f, 0.000035f, 5, 2.0f, 0.52f);
+            float hills = FractalNoise(x, z, 0.00011f, 5, 2.05f, 0.5f);
+            float detail = FractalNoise(x - 27000f, z + 19000f, 0.00055f, 4, 2.1f, 0.48f);
+            float ridgeCenterA = 0.64f + 0.055f * Mathf.Sin(nx * 7.5f) + 0.025f * Mathf.Sin(nx * 19f);
+            float ridgeCenterB = 0.84f + 0.025f * Mathf.Sin(nx * 11f + 0.7f);
+            float beltA = Mathf.Exp(-Mathf.Pow((nz - ridgeCenterA) / 0.145f, 2f));
+            float beltB = Mathf.Exp(-Mathf.Pow((nz - ridgeCenterB) / 0.105f, 2f));
+            float ridgeNoise = Mathf.Abs(FractalNoise(x + 51000f, z - 33000f, 0.000095f, 5, 2.0f, 0.53f) - 0.5f) * 2f;
+            float mountainMass = Mathf.Clamp01(beltA * (0.62f + ridgeNoise * 0.55f) + beltB * (0.35f + ridgeNoise * 0.35f));
+            float elevation = -55f + inland * (65f + broad * 145f + hills * 260f)
+                + mountainMass * (650f + ridgeNoise * 1050f)
+                + Mathf.Pow(mountainMass, 2.2f) * (180f + broad * 240f) + detail * 38f;
+            float valleyA = Mathf.Exp(-Mathf.Pow((nx - (0.31f + 0.035f * Mathf.Sin(nz * 8f))) / 0.045f, 2f));
+            float valleyB = Mathf.Exp(-Mathf.Pow((nx - (0.69f + 0.03f * Mathf.Sin(nz * 10f))) / 0.052f, 2f));
+            elevation -= (valleyA + valleyB) * inland * (120f + mountainMass * 260f);
+            if (nz < coastLine + 0.018f)
+            {
+                float shore = Mathf.InverseLerp(coastLine - 0.035f, coastLine + 0.018f, nz);
+                elevation = Mathf.Lerp(-105f, Mathf.Max(-4f, elevation * 0.38f), shore);
+            }
+            return Mathf.Clamp(elevation, -120f, 2200f);
         }
 
+        private static TerrainLayer CreateGroundLayer()
+        {
+            const string texturePath = TerrainFolder + "/FOB_Ground_Albedo.asset";
+            const string layerPath = TerrainFolder + "/FOB_Ground.terrainlayer";
+            Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
+            if (texture == null)
+            {
+                texture = new Texture2D(128, 128, TextureFormat.RGBA32, false, false);
+                texture.name = "FOB_Ground_Albedo";
+                Color[] pixels = new Color[128 * 128];
+                for (int y = 0; y < 128; y++)
+                for (int x = 0; x < 128; x++)
+                {
+                    float n = Mathf.PerlinNoise(x * 0.075f, y * 0.075f);
+                    float fleck = Mathf.PerlinNoise(x * 0.23f + 8f, y * 0.23f);
+                    Color grass = new Color(0.30f, 0.34f, 0.20f);
+                    Color dry = new Color(0.43f, 0.38f, 0.25f);
+                    pixels[y * 128 + x] = Color.Lerp(grass, dry, Mathf.Clamp01(n * 0.65f + fleck * 0.25f));
+                }
+                texture.SetPixels(pixels);
+                texture.Apply();
+                AssetDatabase.CreateAsset(texture, texturePath);
+            }
+            TerrainLayer layer = AssetDatabase.LoadAssetAtPath<TerrainLayer>(layerPath);
+            if (layer == null)
+            {
+                layer = new TerrainLayer();
+                layer.name = "FOB_Ground";
+                layer.diffuseTexture = texture;
+                layer.tileSize = new Vector2(1800f, 1800f);
+                AssetDatabase.CreateAsset(layer, layerPath);
+            }
+            else
+            {
+                layer.diffuseTexture = texture;
+                layer.tileSize = new Vector2(1800f, 1800f);
+                EditorUtility.SetDirty(layer);
+            }
+            return layer;
+        }
         private static float FractalNoise(float x, float z, float scale, int octaves, float lacunarity, float persistence)
         {
             float sum = 0f;
