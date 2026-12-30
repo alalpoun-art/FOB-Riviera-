@@ -65,6 +65,7 @@ namespace FOBRiviera.EditorTools
                         TerrainData data = new TerrainData
                         {
                             heightmapResolution = resolution,
+                            alphamapResolution = 64,
                             size = new Vector3(tileX, terrainHeight, tileZ),
                             name = $"FOB_Terrain_{x}_{z}"
                         };
@@ -88,7 +89,16 @@ namespace FOBRiviera.EditorTools
 
                         data.SetHeights(0, 0, heights);
                         data.terrainLayers = new[] { groundLayer };
+
+                        // Explicitly initialize the single-layer alphamap after the
+                        // TerrainData has become an asset, so Unity persists its texture.
+                        float[,,] alpha = new float[data.alphamapHeight, data.alphamapWidth, 1];
+                        for (int ay = 0; ay < data.alphamapHeight; ay++)
+                        for (int ax = 0; ax < data.alphamapWidth; ax++)
+                            alpha[ay, ax, 0] = 1f;
+                        data.SetAlphamaps(0, 0, alpha);
                         EditorUtility.SetDirty(data);
+                        AssetDatabase.SaveAssetIfDirty(data);
 
                         GameObject tileObject = Terrain.CreateTerrainGameObject(data);
                         tileObject.name = $"FOB_Terrain_{x}_{z}";
@@ -101,6 +111,8 @@ namespace FOBRiviera.EditorTools
                         terrains[x, z] = terrain;
                     }
                 }
+
+                AssetDatabase.SaveAssets();
 
                 for (int z = 0; z < countZ; z++)
                 for (int x = 0; x < countX; x++)
