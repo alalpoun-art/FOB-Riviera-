@@ -69,6 +69,11 @@ namespace FOBRiviera.EditorTools
                             name = $"FOB_Terrain_{x}_{z}"
                         };
 
+                        // Save TerrainData as an asset before assigning TerrainLayers.
+                        // Unity stores alphamap textures as sub-assets of the TerrainData asset.
+                        string assetPath = $"{TerrainFolder}/FOB_Terrain_{x}_{z}.asset";
+                        AssetDatabase.CreateAsset(data, assetPath);
+
                         float[,] heights = new float[resolution, resolution];
                         for (int hz = 0; hz < resolution; hz++)
                         {
@@ -83,8 +88,7 @@ namespace FOBRiviera.EditorTools
 
                         data.SetHeights(0, 0, heights);
                         data.terrainLayers = new[] { groundLayer };
-                        string assetPath = $"{TerrainFolder}/FOB_Terrain_{x}_{z}.asset";
-                        AssetDatabase.CreateAsset(data, assetPath);
+                        EditorUtility.SetDirty(data);
 
                         GameObject tileObject = Terrain.CreateTerrainGameObject(data);
                         tileObject.name = $"FOB_Terrain_{x}_{z}";
