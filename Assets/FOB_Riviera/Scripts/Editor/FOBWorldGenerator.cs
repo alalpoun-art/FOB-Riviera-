@@ -127,6 +127,7 @@ namespace FOBRiviera.EditorTools
                 CreateRegionAnchors(worldRoot, config.worldSizeX, config.worldSizeZ);
                 CreateBelleRive(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 CreateCoastalSettlements(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
+                CreateSettlementAccessRoads(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 AssetDatabase.SaveAssets();
                 Selection.activeGameObject = worldRoot;
                 EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
@@ -1193,6 +1194,74 @@ namespace FOBRiviera.EditorTools
                 new Vector3(centerX - 410f * scale, ground + 11f * scale, centerZ - 5f * scale),
                 new Vector3(120f * scale, 22f * scale, 90f * scale), plaster);
             Debug.Log("FOB RIVIERA: civic centre and public facilities added for " + displayName + ".");
+        }
+
+
+        private static void CreateSettlementAccessRoads(Transform worldRoot, float worldSizeX, float worldSizeZ)
+        {
+            // Add curved local access roads around each settlement so the regional plan
+            // has more than the rectangular internal blockout grid.
+            string[] names = {
+                "VILLE_Cap-Roselin", "VILLE_Baie-des-Pins", "VILLE_Port-Azur",
+                "VILLE_Saint-Lys-des-Mers", "VILLAGE_Valcedre",
+                "VILLAGE_Vieux-Cedre", "VILLAGE_Mont-Roc"
+            };
+            Material road = CreateBlockoutMaterial("FOB_Regional_Access_Road", new Color(0.16f, 0.17f, 0.17f));
+            GameObject network = new GameObject("Routes_Secondaires_et_Acces_Communaux");
+            network.transform.SetParent(worldRoot, false);
+
+            foreach (string name in names)
+            {
+                Transform settlement = worldRoot.Find(name + "_Blockout");
+                if (settlement == null) continue;
+                float cx = settlement.position.x;
+                float cz = settlement.position.z;
+                float width = name.StartsWith("VILLE_") ? 5200f : 2600f;
+                float depth = name.Contains("Valcedre") ? 4400f :
+                    name.Contains("Mont-Roc") ? 3600f : name.Contains("Vieux-Cedre") ? 3200f : 5200f;
+
+                CreateCurvedAccessRoad(network.transform, name + "_Route_Ouest",
+                    new Vector2(cx - width * 0.58f, cz - depth * 0.62f),
+                    new Vector2(cx - width * 0.78f, cz),
+                    new Vector2(cx - width * 0.50f, cz + depth * 0.68f),
+                    11f, road, worldRoot, worldSizeX, worldSizeZ);
+                CreateCurvedAccessRoad(network.transform, name + "_Route_Est",
+                    new Vector2(cx + width * 0.58f, cz - depth * 0.62f),
+                    new Vector2(cx + width * 0.82f, cz + depth * 0.05f),
+                    new Vector2(cx + width * 0.52f, cz + depth * 0.68f),
+                    11f, road, worldRoot, worldSizeX, worldSizeZ);
+            }
+            Debug.Log("FOB RIVIERA: curved secondary access roads generated around all towns and villages.");
+        }
+
+        private static void CreateCurvedAccessRoad(Transform parent, string roadName,
+            Vector2 start, Vector2 control, Vector2 end, float roadWidth, Material material,
+            Transform worldRoot, float worldSizeX, float worldSizeZ)
+        {
+            const int segments = 18;
+            Vector2 previous = start;
+            for (int i = 1; i <= segments; i++)
+            {
+                float t = (float)i / segments;
+                float oneMinus = 1f - t;
+                Vector2 next = oneMinus * oneMinus * start + 2f * oneMinus * t * control + t * t * end;
+                Vector2 delta = next - previous;
+                float length = delta.magnitude;
+                Vector2 mid = (previous + next) * 0.5f;
+                float ground = GetTerrainSurfaceY(worldRoot, mid.x, mid.y,
+                    EvaluateElevation(mid.x, mid.y, worldSizeX, worldSizeZ));
+
+                GameObject segment = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                segment.name = roadName + "_Segment_" + i.ToString("00");
+                segment.transform.SetParent(parent, false);
+                segment.transform.position = new Vector3(mid.x, ground + 1.1f, mid.y);
+                segment.transform.rotation = Quaternion.Euler(0f, -Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, 0f);
+                segment.transform.localScale = new Vector3(length + 2f, 0.7f, roadWidth);
+                segment.GetComponent<Renderer>().sharedMaterial = material;
+                Collider collider = segment.GetComponent<Collider>();
+                if (collider != null) Object.DestroyImmediate(collider);
+                previous = next;
+            }
         }
 
     }
