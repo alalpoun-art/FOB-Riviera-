@@ -629,8 +629,7 @@ namespace FOBRiviera.EditorTools
             float inlandOffset, float width, float depth, int columns, int rows, float worldSizeX, float worldSizeZ)
         {
             float centerX = normalizedX * worldSizeX;
-            float shoreZ = FindFirstCoastalLandZ(centerX, worldSizeX, worldSizeZ);
-            float centerZ = Mathf.Clamp(shoreZ + inlandOffset, depth * 0.5f + 100f, worldSizeZ - depth * 0.5f - 100f);
+            float centerZ = FindSettlementSite(centerX, inlandOffset, width, depth, worldSizeX, worldSizeZ);
 
             GameObject settlement = new GameObject(settlementName + "_Blockout");
             settlement.transform.SetParent(worldParent, false);
@@ -694,6 +693,42 @@ namespace FOBRiviera.EditorTools
                 Collider buildingCollider = building.GetComponent<Collider>();
                 if (buildingCollider != null) Object.DestroyImmediate(buildingCollider);
             }
+        }
+
+        private static float FindSettlementSite(float centerX, float inlandOffset, float width, float depth,
+            float worldSizeX, float worldSizeZ)
+        {
+            // Start from the local shoreline, then move inland until the whole
+            // settlement footprint is above sea level. This avoids half-built towns
+            // hanging over bays or being generated in the water.
+            float shoreZ = FindFirstCoastalLandZ(centerX, worldSizeX, worldSizeZ);
+            float startZ = shoreZ + inlandOffset;
+            float minZ = depth * 0.5f + 150f;
+            float maxZ = worldSizeZ - depth * 0.5f - 150f;
+            float bestZ = Mathf.Clamp(startZ, minZ, maxZ);
+
+            for (float candidateZ = bestZ; candidateZ <= maxZ; candidateZ += 350f)
+            {
+                bool footprintOnLand = true;
+                for (int sx = -2; sx <= 2 && footprintOnLand; sx++)
+                for (int sz = -2; sz <= 2; sz++)
+                {
+                    float sampleX = centerX + sx * (width * 0.5f / 2f);
+                    float sampleZ = candidateZ + sz * (depth * 0.5f / 2f);
+                    if (sampleX < 100f || sampleX > worldSizeX - 100f ||
+                        EvaluateElevation(sampleX, sampleZ, worldSizeX, worldSizeZ) < 18f)
+                    {
+                        footprintOnLand = false;
+                        break;
+                    }
+                }
+
+                if (footprintOnLand)
+                    return candidateZ;
+            }
+
+            // Fallback still moves inland from the sampled shore and stays in bounds.
+            return Mathf.Clamp(bestZ + 4500f, minZ, maxZ);
         }
 
         private static float FindFirstCoastalLandZ(float x, float worldSizeX, float worldSizeZ)
