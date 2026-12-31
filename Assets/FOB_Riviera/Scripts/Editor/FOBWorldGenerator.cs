@@ -129,6 +129,7 @@ namespace FOBRiviera.EditorTools
                 CreateCoastalSettlements(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 CreateSettlementAccessRoads(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 CreateSettlementPeripheralLandmarks(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
+                CreateRuralAndActivityZones(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 AssetDatabase.SaveAssets();
                 Selection.activeGameObject = worldRoot;
                 EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
@@ -1334,6 +1335,78 @@ namespace FOBRiviera.EditorTools
             }
 
             Debug.Log("FOB RIVIERA: peripheral green spaces, tree groves and parking areas added around all seven settlements.");
+        }
+
+
+        private static void CreateRuralAndActivityZones(Transform worldRoot, float worldSizeX, float worldSizeZ)
+        {
+            string[] names = { "VILLE_Cap-Roselin", "VILLE_Baie-des-Pins", "VILLE_Port-Azur",
+                "VILLE_Saint-Lys-des-Mers", "VILLAGE_Valcedre", "VILLAGE_Vieux-Cedre", "VILLAGE_Mont-Roc" };
+            Material field = CreateBlockoutMaterial("FOB_Rural_Field", new Color(0.38f, 0.34f, 0.19f));
+            Material barn = CreateBlockoutMaterial("FOB_Rural_Barn", new Color(0.57f, 0.39f, 0.25f));
+            Material roof = CreateBlockoutMaterial("FOB_Rural_Barn_Roof", new Color(0.36f, 0.19f, 0.13f));
+            Material workshop = CreateBlockoutMaterial("FOB_Activity_Workshop", new Color(0.48f, 0.50f, 0.48f));
+            Material yard = CreateBlockoutMaterial("FOB_Activity_Yard", new Color(0.34f, 0.32f, 0.28f));
+            Material trunk = CreateBlockoutMaterial("FOB_Rural_Tree_Trunk", new Color(0.25f, 0.16f, 0.09f));
+            Material leaves = CreateBlockoutMaterial("FOB_Rural_Tree_Leaves", new Color(0.20f, 0.32f, 0.14f));
+            GameObject root = new GameObject("Zones_Agricoles_Hameaux_et_Activites");
+            root.transform.SetParent(worldRoot, false);
+
+            foreach (string name in names)
+            {
+                Transform settlement = worldRoot.Find(name + "_Blockout");
+                if (settlement == null) continue;
+                float cx = settlement.position.x, cz = settlement.position.z;
+                bool village = name.StartsWith("VILLAGE_");
+                float spread = village ? 5200f : 8500f;
+                GameObject area = new GameObject(name + "_Zones_Peripheriques");
+                area.transform.SetParent(root.transform, false);
+                Vector2[] parcels = {
+                    new Vector2(cx - spread * 0.85f, cz + spread * 0.78f),
+                    new Vector2(cx + spread * 0.92f, cz + spread * 0.82f),
+                    new Vector2(cx - spread * 0.10f, cz + spread * 1.12f)
+                };
+                for (int p = 0; p < parcels.Length; p++)
+                {
+                    Vector2 point = parcels[p];
+                    float elevation = EvaluateElevation(point.x, point.y, worldSizeX, worldSizeZ);
+                    if (elevation < 12f || point.x < 500f || point.x > worldSizeX - 500f ||
+                        point.y < 500f || point.y > worldSizeZ - 500f) continue;
+                    float ground = GetTerrainSurfaceY(worldRoot, point.x, point.y, elevation);
+                    CreateValcedreBox(area.transform, "Parcelle_Agricole_" + (p + 1),
+                        new Vector3(point.x, ground + 0.25f, point.y),
+                        new Vector3(village ? 720f : 1050f, 0.5f, village ? 560f : 760f), field);
+                    CreateValcedreBox(area.transform, name.Contains("Mont-Roc") ? "Bergerie_" + (p + 1) : "Ferme_Bastide_" + (p + 1),
+                        new Vector3(point.x + 190f, ground + 13f, point.y + 120f),
+                        new Vector3(170f, 26f, 125f), barn);
+                    if (!name.Contains("Mont-Roc"))
+                        CreateValcedreBox(area.transform, "Toit_Ferme_" + (p + 1),
+                            new Vector3(point.x + 190f, ground + 27f, point.y + 120f),
+                            new Vector3(185f, 3f, 140f), roof);
+                    for (int t = 0; t < 5; t++)
+                    {
+                        float tx = point.x - 260f + t * 125f, tz = point.y + 300f;
+                        if (EvaluateElevation(tx, tz, worldSizeX, worldSizeZ) < 8f) continue;
+                        CreateBlockoutTree(area.transform, "Arbre_Verger_" + p + "_" + t,
+                            tx, tz, worldSizeX, worldSizeZ, trunk, leaves);
+                    }
+                }
+                Vector2 activity = new Vector2(cx + spread * 1.05f, cz - spread * 0.72f);
+                if (EvaluateElevation(activity.x, activity.y, worldSizeX, worldSizeZ) >= 12f &&
+                    activity.x > 300f && activity.x < worldSizeX - 300f &&
+                    activity.y > 300f && activity.y < worldSizeZ - 300f)
+                {
+                    float ground = GetTerrainSurfaceY(worldRoot, activity.x, activity.y,
+                        EvaluateElevation(activity.x, activity.y, worldSizeX, worldSizeZ));
+                    CreateValcedreBox(area.transform, "Zone_Artisanale_Ateliers",
+                        new Vector3(activity.x, ground + 0.4f, activity.y),
+                        new Vector3(village ? 420f : 850f, 0.8f, village ? 320f : 620f), yard);
+                    CreateValcedreBox(area.transform, "Atelier_Entrepot",
+                        new Vector3(activity.x, ground + 12f, activity.y),
+                        new Vector3(village ? 95f : 180f, 24f, village ? 75f : 140f), workshop);
+                }
+            }
+            Debug.Log("FOB RIVIERA: farms, orchards, mountain sheepfolds and artisan/service plots added around all seven settlements.");
         }
 
     }
