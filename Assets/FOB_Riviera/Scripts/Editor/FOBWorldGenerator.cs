@@ -128,6 +128,7 @@ namespace FOBRiviera.EditorTools
                 CreateBelleRive(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 CreateCoastalSettlements(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 CreateSettlementAccessRoads(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
+                CreateSettlementPeripheralLandmarks(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 AssetDatabase.SaveAssets();
                 Selection.activeGameObject = worldRoot;
                 EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
@@ -1262,6 +1263,77 @@ namespace FOBRiviera.EditorTools
                 if (collider != null) Object.DestroyImmediate(collider);
                 previous = next;
             }
+        }
+
+
+        private static void CreateSettlementPeripheralLandmarks(Transform worldRoot, float worldSizeX, float worldSizeZ)
+        {
+            string[] names = {
+                "VILLE_Cap-Roselin", "VILLE_Baie-des-Pins", "VILLE_Port-Azur",
+                "VILLE_Saint-Lys-des-Mers", "VILLAGE_Valcedre",
+                "VILLAGE_Vieux-Cedre", "VILLAGE_Mont-Roc"
+            };
+            Material trunk = CreateBlockoutMaterial("FOB_Periphery_Tree_Trunk", new Color(0.25f, 0.16f, 0.09f));
+            Material foliage = CreateBlockoutMaterial("FOB_Periphery_Mediterranean_Foliage", new Color(0.19f, 0.31f, 0.15f));
+            Material park = CreateBlockoutMaterial("FOB_Periphery_Park_Ground", new Color(0.24f, 0.35f, 0.18f));
+            Material gravel = CreateBlockoutMaterial("FOB_Periphery_Gravel", new Color(0.43f, 0.39f, 0.31f));
+
+            GameObject root = new GameObject("Espaces_Naturels_Parkings_et_Hameaux_Peripheriques");
+            root.transform.SetParent(worldRoot, false);
+
+            foreach (string name in names)
+            {
+                Transform settlement = worldRoot.Find(name + "_Blockout");
+                if (settlement == null) continue;
+                float cx = settlement.position.x;
+                float cz = settlement.position.z;
+                float radiusX = name.StartsWith("VILLE_") ? 5200f : 3000f;
+                float radiusZ = name.Contains("Valcedre") ? 4400f :
+                    name.Contains("Mont-Roc") ? 3600f : name.Contains("Vieux-Cedre") ? 3200f : 5200f;
+
+                GameObject district = new GameObject(name + "_Ceinture_Verte_et_Equipements");
+                district.transform.SetParent(root.transform, false);
+
+                // Three landscaped green pockets on the landward sides of each settlement.
+                Vector2[] parkCenters = {
+                    new Vector2(cx - radiusX * 0.72f, cz + radiusZ * 0.62f),
+                    new Vector2(cx + radiusX * 0.72f, cz + radiusZ * 0.58f),
+                    new Vector2(cx, cz - radiusZ * 0.78f)
+                };
+                for (int p = 0; p < parkCenters.Length; p++)
+                {
+                    Vector2 point = parkCenters[p];
+                    if (EvaluateElevation(point.x, point.y, worldSizeX, worldSizeZ) < 8f) continue;
+                    float ground = GetTerrainSurfaceY(worldRoot, point.x, point.y,
+                        EvaluateElevation(point.x, point.y, worldSizeX, worldSizeZ));
+                    CreateValcedreBox(district.transform, "Espace_Vert_" + (p + 1),
+                        new Vector3(point.x, ground + 0.35f, point.y),
+                        new Vector3(radiusX * 0.22f, 0.7f, radiusZ * 0.18f), park);
+
+                    for (int t = 0; t < 7; t++)
+                    {
+                        float angle = (t / 7f) * Mathf.PI * 2f;
+                        float tx = point.x + Mathf.Cos(angle) * radiusX * 0.13f;
+                        float tz = point.y + Mathf.Sin(angle) * radiusZ * 0.12f;
+                        if (EvaluateElevation(tx, tz, worldSizeX, worldSizeZ) < 8f) continue;
+                        CreateBlockoutTree(district.transform, "Arbre_" + p + "_" + t,
+                            tx, tz, worldSizeX, worldSizeZ, trunk, foliage);
+                    }
+                }
+
+                // Small peripheral parking and service-yard markers, kept outside the central square.
+                Vector2 parkingPoint = new Vector2(cx + radiusX * 0.88f, cz - radiusZ * 0.72f);
+                if (EvaluateElevation(parkingPoint.x, parkingPoint.y, worldSizeX, worldSizeZ) >= 8f)
+                {
+                    float ground = GetTerrainSurfaceY(worldRoot, parkingPoint.x, parkingPoint.y,
+                        EvaluateElevation(parkingPoint.x, parkingPoint.y, worldSizeX, worldSizeZ));
+                    CreateValcedreBox(district.transform, "Parking_Peripherique",
+                        new Vector3(parkingPoint.x, ground + 0.45f, parkingPoint.y),
+                        new Vector3(radiusX * 0.28f, 0.9f, radiusZ * 0.16f), gravel);
+                }
+            }
+
+            Debug.Log("FOB RIVIERA: peripheral green spaces, tree groves and parking areas added around all seven settlements.");
         }
 
     }
