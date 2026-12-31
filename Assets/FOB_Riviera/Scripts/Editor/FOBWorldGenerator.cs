@@ -562,6 +562,7 @@ namespace FOBRiviera.EditorTools
             if (squareCollider != null) Object.DestroyImmediate(squareCollider);
 
             CreateBelleRivePublicRealm(city.transform, centerX, centerZ, cityWidth, cityDepth, worldSizeX, worldSizeZ, roadMat);
+            CreateBelleRiveWaterfront(city.transform, centerX, cityWidth, worldSizeX, worldSizeZ);
             Debug.Log("FOB RIVIERA: Belle-Rive blockout created with 192 buildings, sidewalks, pedestrian crossings and Mediterranean tree planting.");
         }
 
@@ -580,6 +581,108 @@ namespace FOBRiviera.EditorTools
         }
 
 
+
+
+        private static void CreateBelleRiveWaterfront(Transform city, float centerX, float cityWidth,
+            float worldSizeX, float worldSizeZ)
+        {
+            // Locate the first land point along the southern coast for each sample.
+            // This keeps the promenade aligned with the generated coastline rather than
+            // assuming that the city anchor itself sits directly on the beach.
+            Material promenadeMat = CreateBlockoutMaterial("FOB_BelleRive_Waterfront_Promenade", new Color(0.66f, 0.61f, 0.51f));
+            Material terraceMat = CreateBlockoutMaterial("FOB_BelleRive_Waterfront_Terrace", new Color(0.78f, 0.70f, 0.56f));
+            Material restaurantMat = CreateBlockoutMaterial("FOB_BelleRive_Waterfront_Restaurant", new Color(0.82f, 0.74f, 0.61f));
+            Material canopyMat = CreateBlockoutMaterial("FOB_BelleRive_Waterfront_Canopy", new Color(0.78f, 0.22f, 0.15f));
+
+            GameObject waterfront = new GameObject("Front_de_Mer_and_Promenade");
+            waterfront.transform.SetParent(city, false);
+            const int segments = 16;
+            float[] shoreZ = new float[segments + 1];
+
+            for (int i = 0; i <= segments; i++)
+            {
+                float x = centerX - cityWidth * 0.5f + i * (cityWidth / segments);
+                float foundZ = 0f;
+                bool foundLand = false;
+                for (int step = 0; step <= 300; step++)
+                {
+                    float z = step * (worldSizeZ / 300f);
+                    if (EvaluateElevation(x, z, worldSizeX, worldSizeZ) >= 2f)
+                    {
+                        foundZ = z;
+                        foundLand = true;
+                        break;
+                    }
+                }
+                shoreZ[i] = foundLand ? foundZ : worldSizeZ * 0.145f;
+            }
+
+            GameObject promenade = new GameObject("Promenade_Littorale");
+            promenade.transform.SetParent(waterfront.transform, false);
+            for (int i = 0; i < segments; i++)
+            {
+                float x0 = centerX - cityWidth * 0.5f + i * (cityWidth / segments);
+                float x1 = x0 + cityWidth / segments;
+                float z0 = shoreZ[i] + 35f;
+                float z1 = shoreZ[i + 1] + 35f;
+                float midX = (x0 + x1) * 0.5f;
+                float midZ = (z0 + z1) * 0.5f;
+                float length = Vector2.Distance(new Vector2(x0, z0), new Vector2(x1, z1));
+                float angle = Mathf.Atan2(z1 - z0, x1 - x0) * Mathf.Rad2Deg;
+                float ground = GetTerrainSurfaceY(city.root, midX, midZ,
+                    EvaluateElevation(midX, midZ, worldSizeX, worldSizeZ));
+
+                GameObject path = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                path.name = "Promenade_Segment_" + (i + 1).ToString("00");
+                path.transform.SetParent(promenade.transform, false);
+                path.transform.position = new Vector3(midX, ground + 1.4f, midZ);
+                path.transform.rotation = Quaternion.Euler(0f, -angle, 0f);
+                path.transform.localScale = new Vector3(length, 1.2f, 34f);
+                path.GetComponent<Renderer>().sharedMaterial = promenadeMat;
+                Collider pathCollider = path.GetComponent<Collider>();
+                if (pathCollider != null) Object.DestroyImmediate(pathCollider);
+            }
+
+            GameObject terraces = new GameObject("Terrasses_et_Restaurants");
+            terraces.transform.SetParent(waterfront.transform, false);
+            for (int i = 0; i < 6; i++)
+            {
+                int sample = Mathf.Clamp(Mathf.RoundToInt((i + 0.5f) * segments / 6f), 0, segments);
+                float x = centerX - cityWidth * 0.5f + (i + 0.5f) * (cityWidth / 6f);
+                float z = shoreZ[sample] + 125f;
+                float ground = GetTerrainSurfaceY(city.root, x, z,
+                    EvaluateElevation(x, z, worldSizeX, worldSizeZ));
+
+                GameObject terrace = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                terrace.name = "Terrasse_Restaurant_" + (i + 1);
+                terrace.transform.SetParent(terraces.transform, false);
+                terrace.transform.position = new Vector3(x, ground + 0.8f, z);
+                terrace.transform.localScale = new Vector3(250f, 1.4f, 115f);
+                terrace.GetComponent<Renderer>().sharedMaterial = terraceMat;
+                Collider terraceCollider = terrace.GetComponent<Collider>();
+                if (terraceCollider != null) Object.DestroyImmediate(terraceCollider);
+
+                GameObject restaurant = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                restaurant.name = "Restaurant_Front_de_Mer_" + (i + 1);
+                restaurant.transform.SetParent(terraces.transform, false);
+                restaurant.transform.position = new Vector3(x, ground + 9f, z + 115f);
+                restaurant.transform.localScale = new Vector3(115f, 16f, 90f);
+                restaurant.GetComponent<Renderer>().sharedMaterial = restaurantMat;
+                Collider restaurantCollider = restaurant.GetComponent<Collider>();
+                if (restaurantCollider != null) Object.DestroyImmediate(restaurantCollider);
+
+                GameObject canopy = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                canopy.name = "Auvent_Terrasse_" + (i + 1);
+                canopy.transform.SetParent(terraces.transform, false);
+                canopy.transform.position = new Vector3(x, ground + 17.5f, z - 10f);
+                canopy.transform.localScale = new Vector3(150f, 1.2f, 105f);
+                canopy.GetComponent<Renderer>().sharedMaterial = canopyMat;
+                Collider canopyCollider = canopy.GetComponent<Collider>();
+                if (canopyCollider != null) Object.DestroyImmediate(canopyCollider);
+            }
+
+            Debug.Log("FOB RIVIERA: Belle-Rive waterfront blockout added with a coastline-following promenade, six restaurant terraces and red awnings. Check shoreline alignment in Scene view.");
+        }
 
         private static void CreateBelleRivePublicRealm(Transform city, float centerX, float centerZ,
             float cityWidth, float cityDepth, float worldSizeX, float worldSizeZ, Material roadMat)
