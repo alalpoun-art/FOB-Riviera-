@@ -18,7 +18,16 @@
 8. Vérifier que la caméra principale porte le tag `MainCamera`.
 9. Appuyer sur Play.
 
-## Important
-Ce contrôleur utilise l'ancien Input Manager Unity (axes Horizontal, Vertical, Mouse X, Mouse Y et bouton Jump). Si le projet est réglé sur le seul Input System package, choisir temporairement `Both` dans Edit > Project Settings > Player > Active Input Handling, puis redémarrer Unity.
+## Ajouter le corps humanoïde de test
+1. Laisser Unity compiler le nouveau script `FOBHumanoidTestVisual`.
+2. Arrêter Play et sélectionner `PLAYER` dans la Hierarchy.
+3. Supprimer ou désactiver l'ancien enfant visuel `Corps` pour éviter de superposer deux corps.
+4. Ajouter le composant `FOBHumanoidTestVisual` sur `PLAYER`, à côté de `FOBThirdPersonController`.
+5. Appuyer sur Play : le script crée un corps humanoïde provisoire (tête, torse, bras, mains, jambes et pieds) et anime les membres pendant la marche, la course et le saut.
 
-Ce commit ajoute le contrôleur, mais ne modifie pas automatiquement la scène : le GameObject PLAYER et l'assignation de caméra doivent être faits dans l'éditeur Unity. Le script doit être testé dans la scène avant d'ajouter la conduite des véhicules.
+Ce corps est un blockout procédural destiné à tester les proportions et les mouvements. Ce n'est pas encore un modèle humain réaliste avec squelette Humanoid, vêtements détaillés ou animations mocap. Ces éléments nécessiteront un véritable modèle 3D riggé et seront ajoutés ensuite.
+
+## Important
+Le contrôleur utilise l'ancien Input Manager Unity (axes Horizontal, Vertical, Mouse X, Mouse Y et bouton Jump). Si le projet est réglé sur le seul Input System package, choisir temporairement `Both` dans Edit > Project Settings > Player > Active Input Handling, puis redémarrer Unity.
+
+Le GameObject PLAYER et l'assignation de caméra doivent être configurés dans l'éditeur Unity. Le code ajouté sur GitHub n'est pas considéré comme validé tant qu'il n'a pas été compilé et testé dans la scène.
