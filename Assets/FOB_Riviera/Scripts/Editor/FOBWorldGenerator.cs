@@ -633,6 +633,11 @@ namespace FOBRiviera.EditorTools
 
             GameObject settlement = new GameObject(settlementName + "_Blockout");
             settlement.transform.SetParent(worldParent, false);
+            // Give the settlement root its real world location so selecting it in
+            // the Hierarchy frames the town rather than the world origin. Child
+            // geometry is still assigned using explicit world positions below.
+            settlement.transform.position = new Vector3(centerX,
+                EvaluateElevation(centerX, centerZ, worldSizeX, worldSizeZ), centerZ);
 
             Material roadMat = CreateBlockoutMaterial("FOB_Secondary_Town_Road", new Color(0.13f, 0.14f, 0.15f));
             Material[] buildingMats =
