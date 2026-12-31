@@ -406,7 +406,7 @@ namespace FOBRiviera.EditorTools
             GameObject regions = new GameObject("FOB_REGIONS_AND_PLANNING_ANCHORS");
             regions.transform.SetParent(parent.transform, false);
 
-            CreateRegionAnchor(regions.transform, "REGION_Belle-Rive_Capital", 0.24f, 0.18f, sizeX, sizeZ, false);
+            CreateRegionAnchor(regions.transform, "REGION_Belle-Rive_Capital", 0.24f, GetBelleRiveCenterZ(sizeX, sizeZ) / sizeZ, sizeX, sizeZ, false);
             CreateRegionAnchor(regions.transform, "REGION_Port-Azur_Marina", 0.76f, 0.245f, sizeX, sizeZ, false);
             CreateRegionAnchor(regions.transform, "REGION_Valcedre_Agricultural_Valley", 0.48f, 0.43f, sizeX, sizeZ, false);
             CreateRegionAnchor(regions.transform, "REGION_Mont-Roc_Alpine_Massif", 0.82f, 0.79f, sizeX, sizeZ, false);
@@ -426,11 +426,24 @@ namespace FOBRiviera.EditorTools
         }
 
 
+        private static float GetBelleRiveCenterZ(float worldSizeX, float worldSizeZ)
+        {
+            // Keep the entire 4.8 km city footprint on land while placing its
+            // southern edge roughly 1.5 km inland from the sampled shoreline.
+            float centerX = worldSizeX * 0.24f;
+            float coastZ = EvaluateCoastLine(centerX, worldSizeZ * 0.18f, worldSizeX, worldSizeZ) * worldSizeZ;
+            float estimatedShoreZ = coastZ + worldSizeZ * 0.003f;
+            const float cityDepth = 4800f;
+            const float inlandBuffer = 1500f;
+            return Mathf.Clamp(estimatedShoreZ + inlandBuffer + cityDepth * 0.5f,
+                cityDepth * 0.5f, worldSizeZ - cityDepth * 0.5f);
+        }
+
         private static void CreateBelleRive(Transform worldParent, float worldSizeX, float worldSizeZ)
         {
             // First visible city blockout around the Belle-Rive planning anchor.
             float centerX = worldSizeX * 0.24f;
-            float centerZ = worldSizeZ * 0.18f;
+            float centerZ = GetBelleRiveCenterZ(worldSizeX, worldSizeZ);
             const float cityWidth = 6000f;
             const float cityDepth = 4800f;
 
