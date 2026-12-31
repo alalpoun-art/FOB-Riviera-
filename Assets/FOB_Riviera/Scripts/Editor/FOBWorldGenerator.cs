@@ -1536,23 +1536,70 @@ namespace FOBRiviera.EditorTools
 
             GameObject root = new GameObject("Grandes_Ceintures_Agricoles_Regionales");
             root.transform.SetParent(worldRoot, false);
-            // Broad agricultural basins distributed through the inland region,
-            // not just small plots immediately beside town centres.
-            Vector2[] centres = {
-                new Vector2(worldSizeX * 0.16f, worldSizeZ * 0.34f),
-                new Vector2(worldSizeX * 0.31f, worldSizeZ * 0.43f),
-                new Vector2(worldSizeX * 0.46f, worldSizeZ * 0.35f),
-                new Vector2(worldSizeX * 0.60f, worldSizeZ * 0.44f),
-                new Vector2(worldSizeX * 0.75f, worldSizeZ * 0.36f),
-                new Vector2(worldSizeX * 0.88f, worldSizeZ * 0.48f),
-                new Vector2(worldSizeX * 0.39f, worldSizeZ * 0.55f),
-                new Vector2(worldSizeX * 0.67f, worldSizeZ * 0.57f)
-            };
+            // Find agricultural basins from the actual generated relief instead of
+            // hard-coded coordinates. Keep them inland, on relatively flat terrain,
+            // away from settlement footprints and separated from one another.
+            string[] settlementNames = { "VILLE_Cap-Roselin", "VILLE_Baie-des-Pins",
+                "VILLE_Port-Azur", "VILLE_Saint-Lys-des-Mers", "VILLAGE_Valcedre",
+                "VILLAGE_Vieux-Cedre", "VILLAGE_Mont-Roc" };
+            System.Collections.Generic.List<Vector2> settlementPoints = new System.Collections.Generic.List<Vector2>();
+            foreach (string settlementName in settlementNames)
+            {
+                Transform settlement = worldRoot.Find(settlementName + "_Blockout");
+                if (settlement != null)
+                    settlementPoints.Add(new Vector2(settlement.position.x, settlement.position.z));
+            }
+
+            Vector2[] centres = new Vector2[8];
+            bool[] assigned = new bool[8];
+            for (int region = 0; region < centres.Length; region++)
+            {
+                float targetX = worldSizeX * (0.10f + region * 0.112f);
+                float bestScore = float.MaxValue;
+                Vector2 best = Vector2.zero;
+                for (float x = worldSizeX * 0.07f; x <= worldSizeX * 0.93f; x += 2500f)
+                for (float z = worldSizeZ * 0.24f; z <= worldSizeZ * 0.61f; z += 2500f)
+                {
+                    float coast = EvaluateCoastLine(x, z, worldSizeX, worldSizeZ) * worldSizeZ;
+                    if (z < coast + worldSizeZ * 0.035f) continue;
+                    float h = EvaluateElevation(x, z, worldSizeX, worldSizeZ);
+                    if (h < 18f || h > 520f) continue;
+                    float slope = 0f;
+                    slope += Mathf.Abs(EvaluateElevation(x + 900f, z, worldSizeX, worldSizeZ) - h);
+                    slope += Mathf.Abs(EvaluateElevation(x - 900f, z, worldSizeX, worldSizeZ) - h);
+                    slope += Mathf.Abs(EvaluateElevation(x, z + 900f, worldSizeX, worldSizeZ) - h);
+                    slope += Mathf.Abs(EvaluateElevation(x, z - 900f, worldSizeX, worldSizeZ) - h);
+                    if (slope > 180f) continue;
+
+                    float settlementDistance = float.MaxValue;
+                    foreach (Vector2 city in settlementPoints)
+                        settlementDistance = Mathf.Min(settlementDistance, Vector2.Distance(new Vector2(x, z), city));
+                    if (settlementDistance < 8500f) continue;
+
+                    float previousDistance = float.MaxValue;
+                    for (int p = 0; p < region; p++)
+                        if (assigned[p]) previousDistance = Mathf.Min(previousDistance, Vector2.Distance(new Vector2(x, z), centres[p]));
+                    if (previousDistance < 10500f) continue;
+
+                    float score = Mathf.Abs(x - targetX) * 0.55f + slope * 22f + Mathf.Abs(h - 90f) * 5f;
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        best = new Vector2(x, z);
+                    }
+                }
+                if (bestScore < float.MaxValue)
+                {
+                    centres[region] = best;
+                    assigned[region] = true;
+                }
+            }
+
             string[] labels = { "Plaine_Ouest", "Vallee_des_Vergers", "Plateau_des_Vignes",
                 "Bassin_Olivier", "Plaine_Est", "Terres_de_l_Est", "Coteaux_Centraux", "Vallee_Orientale" };
 
             int created = 0;
-            for (int a = 0; a < centres.Length; a++)
+            for (int a = 0; a < centres.Length; a++)\n            {\n                if (!assigned[a]) continue;
             {
                 Vector2 c = centres[a];
                 float elevation = EvaluateElevation(c.x, c.y, worldSizeX, worldSizeZ);
