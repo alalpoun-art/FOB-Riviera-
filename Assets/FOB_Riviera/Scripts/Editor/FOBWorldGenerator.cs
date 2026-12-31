@@ -309,7 +309,7 @@ namespace FOBRiviera.EditorTools
             // The generated sea occupies the lower-Z side of the coastline.
             // Lowering the coastline therefore pushes the water seaward and
             // widens the land shelf beneath Belle-Rive.
-            return naturalCoast - 0.075f * belleRiveExtension;
+            return naturalCoast - 0.095f * belleRiveExtension;
         }
 
         private static TerrainLayer CreateSurfaceLayer(string layerName, Color darkColor, Color lightColor, float tileSize)
