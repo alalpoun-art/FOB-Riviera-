@@ -125,6 +125,7 @@ namespace FOBRiviera.EditorTools
 
                 CreateWater(worldRoot, config.worldSizeX, config.worldSizeZ);
                 CreateRegionAnchors(worldRoot, config.worldSizeX, config.worldSizeZ);
+                CreateBelleRive(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 AssetDatabase.SaveAssets();
                 Selection.activeGameObject = worldRoot;
                 EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
@@ -422,6 +423,112 @@ namespace FOBRiviera.EditorTools
             GameObject anchor = new GameObject(anchorName);
             anchor.transform.SetParent(parent, false);
             anchor.transform.position = new Vector3(x, y, z);
+        }
+
+
+        private static void CreateBelleRive(Transform worldParent, float worldSizeX, float worldSizeZ)
+        {
+            // First visible city blockout around the Belle-Rive planning anchor.
+            float centerX = worldSizeX * 0.24f;
+            float centerZ = worldSizeZ * 0.235f;
+            const float cityWidth = 6000f;
+            const float cityDepth = 4800f;
+
+            GameObject city = new GameObject("CITY_Belle-Rive_Blockout");
+            city.transform.SetParent(worldParent, false);
+
+            Material roadMat = CreateBlockoutMaterial("FOB_BelleRive_Road", new Color(0.105f, 0.11f, 0.12f));
+            Material plazaMat = CreateBlockoutMaterial("FOB_BelleRive_Plaza", new Color(0.58f, 0.54f, 0.44f));
+            Material[] buildingMats =
+            {
+                CreateBlockoutMaterial("FOB_BelleRive_Building_Light", new Color(0.72f, 0.66f, 0.53f)),
+                CreateBlockoutMaterial("FOB_BelleRive_Building_White", new Color(0.78f, 0.77f, 0.70f)),
+                CreateBlockoutMaterial("FOB_BelleRive_Building_Ochre", new Color(0.62f, 0.42f, 0.28f))
+            };
+
+            GameObject streets = new GameObject("Road_Network");
+            streets.transform.SetParent(city.transform, false);
+            for (int i = 0; i < 9; i++)
+            {
+                float x = centerX - cityWidth * 0.5f + i * (cityWidth / 8f);
+                CreateCityRoad(streets.transform, "Avenue_" + (i + 1),
+                    new Vector3(x, 0f, centerZ), new Vector3(18f, 1.2f, cityDepth),
+                    roadMat, worldSizeX, worldSizeZ);
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                float z = centerZ - cityDepth * 0.5f + i * (cityDepth / 7f);
+                CreateCityRoad(streets.transform, "Boulevard_" + (i + 1),
+                    new Vector3(centerX, 0f, z), new Vector3(cityWidth, 1.2f, 18f),
+                    roadMat, worldSizeX, worldSizeZ);
+            }
+
+            GameObject districts = new GameObject("Districts_and_Building_Masses");
+            districts.transform.SetParent(city.transform, false);
+            int buildingIndex = 0;
+            for (int row = 0; row < 7; row++)
+            for (int col = 0; col < 8; col++)
+            {
+                float x = centerX - cityWidth * 0.5f + 390f + col * 740f;
+                float z = centerZ - cityDepth * 0.5f + 360f + row * 650f;
+                float width = 250f + ((row * 17 + col * 29) % 4) * 55f;
+                float depth = 210f + ((row * 11 + col * 13) % 4) * 48f;
+                float height = 18f + ((row * 31 + col * 19) % 7) * 11f;
+                if (row >= 5) height *= 0.72f;
+                if (row <= 1) height *= 1.18f;
+
+                GameObject building = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                building.name = "Building_Blockout_" + (++buildingIndex).ToString("000");
+                building.transform.SetParent(districts.transform, false);
+                float ground = EvaluateElevation(x, z, worldSizeX, worldSizeZ);
+                building.transform.position = new Vector3(x, ground + height * 0.5f + 1.5f, z);
+                building.transform.localScale = new Vector3(width, height, depth);
+                building.GetComponent<Renderer>().sharedMaterial = buildingMats[(row + col) % buildingMats.Length];
+                Collider buildingCollider = building.GetComponent<Collider>();
+                if (buildingCollider != null) Object.DestroyImmediate(buildingCollider);
+            }
+
+            GameObject centralSquare = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            centralSquare.name = "Place_Centrale_Blockout";
+            centralSquare.transform.SetParent(city.transform, false);
+            float squareGround = EvaluateElevation(centerX, centerZ, worldSizeX, worldSizeZ);
+            centralSquare.transform.position = new Vector3(centerX, squareGround + 1f, centerZ);
+            centralSquare.transform.localScale = new Vector3(260f, 1f, 220f);
+            centralSquare.GetComponent<Renderer>().sharedMaterial = plazaMat;
+            Collider squareCollider = centralSquare.GetComponent<Collider>();
+            if (squareCollider != null) Object.DestroyImmediate(squareCollider);
+
+            Debug.Log("FOB RIVIERA: Belle-Rive blockout created with a starter road grid and 56 placeholder building masses.");
+        }
+
+        private static void CreateCityRoad(Transform parent, string roadName, Vector3 center,
+            Vector3 scale, Material material, float worldSizeX, float worldSizeZ)
+        {
+            GameObject road = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            road.name = roadName;
+            road.transform.SetParent(parent, false);
+            float ground = EvaluateElevation(center.x, center.z, worldSizeX, worldSizeZ);
+            road.transform.position = new Vector3(center.x, ground + 0.6f, center.z);
+            road.transform.localScale = scale;
+            road.GetComponent<Renderer>().sharedMaterial = material;
+            Collider collider = road.GetComponent<Collider>();
+            if (collider != null) Object.DestroyImmediate(collider);
+        }
+
+        private static Material CreateBlockoutMaterial(string materialName, Color color)
+        {
+            string path = TerrainFolder + "/" + materialName + ".mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+                if (shader == null) shader = Shader.Find("Standard");
+                material = new Material(shader);
+                material.name = materialName;
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.color = color;
+            return material;
         }
 
         private static void CreateWater(GameObject parent, float sizeX, float sizeZ)
