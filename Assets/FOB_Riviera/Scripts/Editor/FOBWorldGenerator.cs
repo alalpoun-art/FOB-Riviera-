@@ -306,7 +306,10 @@ namespace FOBRiviera.EditorTools
             // Positive offset moves the shoreline seaward (toward lower Z),
             // expanding continuous land beneath Belle-Rive instead of cutting bays
             // through its urban footprint.
-            return naturalCoast + 0.055f * belleRiveExtension;
+            // The generated sea occupies the lower-Z side of the coastline.
+            // Lowering the coastline therefore pushes the water seaward and
+            // widens the land shelf beneath Belle-Rive.
+            return naturalCoast - 0.075f * belleRiveExtension;
         }
 
         private static TerrainLayer CreateSurfaceLayer(string layerName, Color darkColor, Color lightColor, float tileSize)
