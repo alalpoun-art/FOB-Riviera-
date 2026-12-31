@@ -631,6 +631,7 @@ namespace FOBRiviera.EditorTools
 
             CreateSettlement(worldParent, "VILLAGE_Valcedre", 0.485f, 28000f, 4500f, 3800f, 9, 8,
                 new[] { "Village_Ancien", "Place_de_la_Mairie", "Quartier_Agricole", "Maisons_de_Campagne", "Marche_et_Commerces", "Domaine_Oliviers" }, worldSizeX, worldSizeZ);
+            CreateValcedreCivicCore(worldParent, worldSizeX, worldSizeZ);
             CreateSettlement(worldParent, "VILLAGE_Vieux-Cedre", 0.615f, 19000f, 2600f, 2200f, 7, 5,
                 new[] { "Vieux_Bourg", "Place_de_l_Eglise", "Quartier_Residentiel", "Vergers_et_Olivettes", "Ateliers_Artisans" }, worldSizeX, worldSizeZ);
             CreateSettlement(worldParent, "VILLAGE_Mont-Roc", 0.825f, 85000f, 3200f, 2800f, 7, 6,
@@ -1065,6 +1066,70 @@ namespace FOBRiviera.EditorTools
                 water.GetComponent<Renderer>().sharedMaterial = material;
             }
         }
+
+        private static void CreateValcedreCivicCore(Transform worldParent, float worldSizeX, float worldSizeZ)
+        {
+            // A first authored civic centre layered over the procedural village grid.
+            float centerX = 0.485f * worldSizeX;
+            float centerZ = FindSettlementSite(centerX, 28000f, 4500f, 3800f, worldSizeX, worldSizeZ);
+            Transform village = worldParent.Find("VILLAGE_Valcedre_Blockout");
+            if (village == null) return;
+
+            Material stone = CreateBlockoutMaterial("FOB_Valcedre_Stone", new Color(0.72f, 0.66f, 0.54f));
+            Material plaster = CreateBlockoutMaterial("FOB_Valcedre_Warm_Plaster", new Color(0.83f, 0.76f, 0.63f));
+            Material roof = CreateBlockoutMaterial("FOB_Valcedre_Terracotta", new Color(0.43f, 0.17f, 0.11f));
+            Material paving = CreateBlockoutMaterial("FOB_Valcedre_Square_Paving", new Color(0.48f, 0.44f, 0.37f));
+            Material green = CreateBlockoutMaterial("FOB_Valcedre_Garden", new Color(0.20f, 0.34f, 0.17f));
+
+            GameObject core = new GameObject("Centre_Civique_et_Place_du_Village");
+            core.transform.SetParent(village, false);
+            float ground = GetTerrainSurfaceY(worldParent, centerX, centerZ, EvaluateElevation(centerX, centerZ, worldSizeX, worldSizeZ));
+
+            CreateValcedreBox(core.transform, "Place_Publique", new Vector3(centerX, ground + 0.7f, centerZ),
+                new Vector3(520f, 1.4f, 420f), paving);
+
+            CreateValcedreBox(core.transform, "Mairie", new Vector3(centerX - 185f, ground + 18f, centerZ + 280f),
+                new Vector3(150f, 36f, 115f), plaster);
+            CreateValcedreBox(core.transform, "Toit_Mairie", new Vector3(centerX - 185f, ground + 37f, centerZ + 280f),
+                new Vector3(165f, 5f, 130f), roof);
+            CreateValcedreBox(core.transform, "Eglise_du_Village", new Vector3(centerX + 185f, ground + 23f, centerZ + 285f),
+                new Vector3(145f, 46f, 125f), stone);
+            CreateValcedreBox(core.transform, "Toit_Eglise", new Vector3(centerX + 185f, ground + 48f, centerZ + 285f),
+                new Vector3(160f, 5f, 140f), roof);
+            CreateValcedreBox(core.transform, "Clocher", new Vector3(centerX + 185f, ground + 78f, centerZ + 285f),
+                new Vector3(38f, 60f, 38f), plaster);
+
+            GameObject market = new GameObject("Marche_Couvert_et_Etals");
+            market.transform.SetParent(core.transform, false);
+            for (int i = 0; i < 5; i++)
+            {
+                float x = centerX - 300f + i * 145f;
+                CreateValcedreBox(market.transform, "Etal_" + (i + 1),
+                    new Vector3(x, ground + 7f, centerZ - 255f), new Vector3(95f, 14f, 65f), plaster);
+                CreateValcedreBox(market.transform, "Auvent_" + (i + 1),
+                    new Vector3(x, ground + 15f, centerZ - 255f), new Vector3(105f, 2f, 75f), roof);
+            }
+
+            GameObject garden = new GameObject("Jardin_Arbore");
+            garden.transform.SetParent(core.transform, false);
+            CreateValcedreBox(garden.transform, "Pelouse_Centrale",
+                new Vector3(centerX + 430f, ground + 0.5f, centerZ), new Vector3(260f, 1f, 300f), green);
+            Debug.Log("FOB RIVIERA: Valcedre civic core added: village square, town hall, church, bell tower, market stalls and garden.");
+        }
+
+        private static void CreateValcedreBox(Transform parent, string objectName, Vector3 position,
+            Vector3 scale, Material material)
+        {
+            GameObject item = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            item.name = objectName;
+            item.transform.SetParent(parent, false);
+            item.transform.position = position;
+            item.transform.localScale = scale;
+            item.GetComponent<Renderer>().sharedMaterial = material;
+            Collider collider = item.GetComponent<Collider>();
+            if (collider != null) Object.DestroyImmediate(collider);
+        }
+
     }
 }
 #endif
