@@ -629,7 +629,7 @@ namespace FOBRiviera.EditorTools
             CreateSettlement(worldParent, "VILLE_Saint-Lys-des-Mers", 0.915f, 2600f, 6800f, 5000f, 11, 8,
                 new[] { "Centre_Historique", "Place_du_Marche", "Quartier_Marin", "Plages", "Hotels_et_Tourisme", "Quartier_Residentiel", "Parc_des_Mers", "Zone_Artisanale", "Gare_et_Entree_de_Ville" }, worldSizeX, worldSizeZ);
 
-            CreateSettlement(worldParent, "VILLAGE_Valcedre", 0.455f, 16500f, 3000f, 2500f, 7, 6,
+            CreateSettlement(worldParent, "VILLAGE_Valcedre", 0.485f, 28000f, 4500f, 3800f, 9, 8,
                 new[] { "Village_Ancien", "Place_de_la_Mairie", "Quartier_Agricole", "Maisons_de_Campagne", "Marche_et_Commerces", "Domaine_Oliviers" }, worldSizeX, worldSizeZ);
             CreateSettlement(worldParent, "VILLAGE_Vieux-Cedre", 0.615f, 19000f, 2600f, 2200f, 7, 5,
                 new[] { "Vieux_Bourg", "Place_de_l_Eglise", "Quartier_Residentiel", "Vergers_et_Olivettes", "Ateliers_Artisans" }, worldSizeX, worldSizeZ);
