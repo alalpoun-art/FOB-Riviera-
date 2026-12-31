@@ -589,7 +589,7 @@ namespace FOBRiviera.EditorTools
             // Locate the first land point along the southern coast for each sample.
             // This keeps the promenade aligned with the generated coastline rather than
             // assuming that the city anchor itself sits directly on the beach.
-            Material promenadeMat = CreateBlockoutMaterial("FOB_BelleRive_Waterfront_Promenade", new Color(0.66f, 0.61f, 0.51f));
+            Material promenadeMat = CreateBlockoutMaterial("FOB_BelleRive_Waterfront_Promenade", new Color(0.48f, 0.45f, 0.39f));
             Material terraceMat = CreateBlockoutMaterial("FOB_BelleRive_Waterfront_Terrace", new Color(0.78f, 0.70f, 0.56f));
             Material restaurantMat = CreateBlockoutMaterial("FOB_BelleRive_Waterfront_Restaurant", new Color(0.82f, 0.74f, 0.61f));
             Material canopyMat = CreateBlockoutMaterial("FOB_BelleRive_Waterfront_Canopy", new Color(0.78f, 0.22f, 0.15f));
@@ -623,8 +623,8 @@ namespace FOBRiviera.EditorTools
             {
                 float x0 = centerX - cityWidth * 0.5f + i * (cityWidth / segments);
                 float x1 = x0 + cityWidth / segments;
-                float z0 = shoreZ[i] + 35f;
-                float z1 = shoreZ[i + 1] + 35f;
+                float z0 = shoreZ[i] + 24f;
+                float z1 = shoreZ[i + 1] + 24f;
                 float midX = (x0 + x1) * 0.5f;
                 float midZ = (z0 + z1) * 0.5f;
                 float length = Vector2.Distance(new Vector2(x0, z0), new Vector2(x1, z1));
@@ -637,7 +637,7 @@ namespace FOBRiviera.EditorTools
                 path.transform.SetParent(promenade.transform, false);
                 path.transform.position = new Vector3(midX, ground + 1.4f, midZ);
                 path.transform.rotation = Quaternion.Euler(0f, -angle, 0f);
-                path.transform.localScale = new Vector3(length, 1.2f, 34f);
+                path.transform.localScale = new Vector3(length, 0.45f, 18f);
                 path.GetComponent<Renderer>().sharedMaterial = promenadeMat;
                 Collider pathCollider = path.GetComponent<Collider>();
                 if (pathCollider != null) Object.DestroyImmediate(pathCollider);
@@ -649,7 +649,7 @@ namespace FOBRiviera.EditorTools
             {
                 int sample = Mathf.Clamp(Mathf.RoundToInt((i + 0.5f) * segments / 6f), 0, segments);
                 float x = centerX - cityWidth * 0.5f + (i + 0.5f) * (cityWidth / 6f);
-                float z = shoreZ[sample] + 125f;
+                float z = shoreZ[sample] + 95f;
                 float ground = GetTerrainSurfaceY(city.root, x, z,
                     EvaluateElevation(x, z, worldSizeX, worldSizeZ));
 
