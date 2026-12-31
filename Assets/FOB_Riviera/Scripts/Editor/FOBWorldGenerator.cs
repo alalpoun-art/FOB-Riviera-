@@ -1599,8 +1599,9 @@ namespace FOBRiviera.EditorTools
                 "Bassin_Olivier", "Plaine_Est", "Terres_de_l_Est", "Coteaux_Centraux", "Vallee_Orientale" };
 
             int created = 0;
-            for (int a = 0; a < centres.Length; a++)\n            {\n                if (!assigned[a]) continue;
+            for (int a = 0; a < centres.Length; a++)
             {
+                if (!assigned[a]) continue;
                 Vector2 c = centres[a];
                 float elevation = EvaluateElevation(c.x, c.y, worldSizeX, worldSizeZ);
                 if (elevation < 18f || c.x < 1800f || c.x > worldSizeX - 1800f ||
