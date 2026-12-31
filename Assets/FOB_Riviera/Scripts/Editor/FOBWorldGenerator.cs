@@ -561,7 +561,8 @@ namespace FOBRiviera.EditorTools
             Collider squareCollider = centralSquare.GetComponent<Collider>();
             if (squareCollider != null) Object.DestroyImmediate(squareCollider);
 
-            Debug.Log("FOB RIVIERA: Belle-Rive architectural blockout created with 192 buildings, terracotta roof caps, facade windows and balconies.");
+            CreateBelleRivePublicRealm(city.transform, centerX, centerZ, cityWidth, cityDepth, worldSizeX, worldSizeZ, roadMat);
+            Debug.Log("FOB RIVIERA: Belle-Rive blockout created with 192 buildings, sidewalks, pedestrian crossings and Mediterranean tree planting.");
         }
 
         private static void CreateCityRoad(Transform parent, string roadName, Vector3 center,
@@ -578,6 +579,100 @@ namespace FOBRiviera.EditorTools
             if (collider != null) Object.DestroyImmediate(collider);
         }
 
+
+
+        private static void CreateBelleRivePublicRealm(Transform city, float centerX, float centerZ,
+            float cityWidth, float cityDepth, float worldSizeX, float worldSizeZ, Material roadMat)
+        {
+            Material sidewalkMat = CreateBlockoutMaterial("FOB_BelleRive_Sidewalk", new Color(0.58f, 0.55f, 0.48f));
+            Material crossingMat = CreateBlockoutMaterial("FOB_BelleRive_Crossing_Paint", new Color(0.88f, 0.86f, 0.77f));
+            Material trunkMat = CreateBlockoutMaterial("FOB_BelleRive_Tree_Trunk", new Color(0.30f, 0.20f, 0.12f));
+            Material leafMat = CreateBlockoutMaterial("FOB_BelleRive_Tree_Leaves", new Color(0.18f, 0.34f, 0.18f));
+
+            GameObject sidewalks = new GameObject("Trottoirs_and_Promenades");
+            sidewalks.transform.SetParent(city, false);
+
+            // Sidewalk strips alongside each main avenue and boulevard.
+            for (int i = 0; i < 9; i++)
+            {
+                float x = centerX - cityWidth * 0.5f + i * (cityWidth / 8f);
+                for (int side = -1; side <= 1; side += 2)
+                    CreateCityRoad(sidewalks.transform, "Trottoir_Avenue_" + (i + 1) + "_" + side,
+                        new Vector3(x + side * 14f, 0f, centerZ),
+                        new Vector3(5f, 0.7f, cityDepth), sidewalkMat, worldSizeX, worldSizeZ);
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                float z = centerZ - cityDepth * 0.5f + i * (cityDepth / 7f);
+                for (int side = -1; side <= 1; side += 2)
+                    CreateCityRoad(sidewalks.transform, "Trottoir_Boulevard_" + (i + 1) + "_" + side,
+                        new Vector3(centerX, 0f, z + side * 14f),
+                        new Vector3(cityWidth, 0.7f, 5f), sidewalkMat, worldSizeX, worldSizeZ);
+            }
+
+            // Compact zebra crossing bars at selected boulevard/avenue intersections.
+            GameObject crossings = new GameObject("Passages_Pietons");
+            crossings.transform.SetParent(city, false);
+            int crossingIndex = 0;
+            for (int a = 1; a < 8; a += 2)
+            for (int b = 1; b < 9; b += 2)
+            {
+                float x = centerX - cityWidth * 0.5f + b * (cityWidth / 8f);
+                float z = centerZ - cityDepth * 0.5f + a * (cityDepth / 7f);
+                for (int stripe = 0; stripe < 5; stripe++)
+                    CreateCityRoad(crossings.transform, "Zebra_" + (++crossingIndex).ToString("000"),
+                        new Vector3(x - 10f + stripe * 5f, 0f, z),
+                        new Vector3(2.2f, 0.18f, 12f), crossingMat, worldSizeX, worldSizeZ);
+            }
+
+            // Small Mediterranean street trees, placed along selected sidewalks.
+            GameObject trees = new GameObject("Arbres_Mediterraneens");
+            trees.transform.SetParent(city, false);
+            int treeIndex = 0;
+            for (int avenue = 1; avenue < 8; avenue += 2)
+            for (int row = 0; row < 6; row++)
+            {
+                float x = centerX - cityWidth * 0.5f + avenue * (cityWidth / 8f) + 22f;
+                float z = centerZ - cityDepth * 0.5f + 380f + row * 780f;
+                CreateBlockoutTree(trees.transform, "Arbre_" + (++treeIndex).ToString("000"),
+                    x, z, worldSizeX, worldSizeZ, trunkMat, leafMat);
+            }
+            for (int boulevard = 1; boulevard < 7; boulevard += 2)
+            for (int col = 0; col < 5; col++)
+            {
+                float x = centerX - cityWidth * 0.5f + 420f + col * 1150f;
+                float z = centerZ - cityDepth * 0.5f + boulevard * (cityDepth / 7f) + 22f;
+                CreateBlockoutTree(trees.transform, "Arbre_" + (++treeIndex).ToString("000"),
+                    x, z, worldSizeX, worldSizeZ, trunkMat, leafMat);
+            }
+        }
+
+        private static void CreateBlockoutTree(Transform parent, string treeName, float x, float z,
+            float worldSizeX, float worldSizeZ, Material trunkMat, Material leafMat)
+        {
+            float ground = GetTerrainSurfaceY(parent.root, x, z, EvaluateElevation(x, z, worldSizeX, worldSizeZ));
+            GameObject tree = new GameObject(treeName);
+            tree.transform.SetParent(parent, false);
+            tree.transform.position = new Vector3(x, ground, z);
+
+            GameObject trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            trunk.name = "Tronc";
+            trunk.transform.SetParent(tree.transform, false);
+            trunk.transform.localPosition = new Vector3(0f, 3f, 0f);
+            trunk.transform.localScale = new Vector3(0.55f, 3f, 0.55f);
+            trunk.GetComponent<Renderer>().sharedMaterial = trunkMat;
+            Collider trunkCollider = trunk.GetComponent<Collider>();
+            if (trunkCollider != null) Object.DestroyImmediate(trunkCollider);
+
+            GameObject canopy = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            canopy.name = "Feuillage";
+            canopy.transform.SetParent(tree.transform, false);
+            canopy.transform.localPosition = new Vector3(0f, 7f, 0f);
+            canopy.transform.localScale = new Vector3(5f, 4.5f, 5f);
+            canopy.GetComponent<Renderer>().sharedMaterial = leafMat;
+            Collider canopyCollider = canopy.GetComponent<Collider>();
+            if (canopyCollider != null) Object.DestroyImmediate(canopyCollider);
+        }
 
         private static float GetTerrainSurfaceY(Transform worldRoot, float x, float z, float fallbackElevation)
         {
