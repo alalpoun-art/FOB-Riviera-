@@ -46,8 +46,13 @@ namespace FOBRiviera.EditorTools
             const float terrainBase = -150f;
             const float terrainHeight = 2450f;
 
-            // Keep the first terrain blockout unpainted. TerrainLayers create
-            // alphamap textures, which have caused missing-alpha warnings in this Unity setup.
+            // Create the terrain surface layers once; each TerrainData asset is saved
+            // before layers and alphamaps are assigned to avoid Unity alpha-map import warnings.
+            TerrainLayer grassLayer = CreateSurfaceLayer("FOB_Grass_Mediterranean", new Color(0.25f, 0.31f, 0.16f), new Color(0.43f, 0.39f, 0.24f), 900f);
+            TerrainLayer rockLayer = CreateSurfaceLayer("FOB_Rock_Limestone", new Color(0.34f, 0.33f, 0.30f), new Color(0.58f, 0.55f, 0.48f), 650f);
+            TerrainLayer sandLayer = CreateSurfaceLayer("FOB_Sand_Coastal", new Color(0.58f, 0.48f, 0.32f), new Color(0.76f, 0.66f, 0.48f), 500f);
+            TerrainLayer[] surfaceLayers = { grassLayer, rockLayer, sandLayer };
+
             GameObject worldRoot = new GameObject("FOB_RIVIERA_WORLD_GENERATED");
             Terrain[,] terrains = new Terrain[countX, countZ];
 
@@ -88,6 +93,7 @@ namespace FOBRiviera.EditorTools
                         }
 
                         data.SetHeights(0, 0, heights);
+                        ApplySurfaceLayers(data, heights, surfaceLayers, x * tileX, z * tileZ, tileX, tileZ);
                         GameObject tileObject = Terrain.CreateTerrainGameObject(data);
                         tileObject.name = $"FOB_Terrain_{x}_{z}";
                         tileObject.transform.SetParent(worldRoot.transform, false);
@@ -252,46 +258,78 @@ namespace FOBRiviera.EditorTools
             return Mathf.Clamp(elevation, -120f, 2200f);
         }
 
-        private static TerrainLayer CreateGroundLayer()
+        private static TerrainLayer CreateSurfaceLayer(string layerName, Color darkColor, Color lightColor, float tileSize)
         {
-            const string texturePath = TerrainFolder + "/FOB_Ground_Albedo.asset";
-            const string layerPath = TerrainFolder + "/FOB_Ground.terrainlayer";
-            Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
-            if (texture == null)
+            string safeName = layerName.Replace(" ", "_");
+            string texturePath = TerrainFolder + "/" + safeName + "_Albedo.asset";
+            string layerPath = TerrainFolder + "/" + safeName + ".terrainlayer";
+
+            Texture2D texture = new Texture2D(128, 128, TextureFormat.RGBA32, false, false);
+            texture.name = safeName + "_Albedo";
+            texture.wrapMode = TextureWrapMode.Repeat;
+            texture.filterMode = FilterMode.Bilinear;
+            Color[] pixels = new Color[128 * 128];
+
+            for (int y = 0; y < 128; y++)
+            for (int x = 0; x < 128; x++)
             {
-                texture = new Texture2D(128, 128, TextureFormat.RGBA32, false, false);
-                texture.name = "FOB_Ground_Albedo";
-                Color[] pixels = new Color[128 * 128];
-                for (int y = 0; y < 128; y++)
-                for (int x = 0; x < 128; x++)
-                {
-                    float n = Mathf.PerlinNoise(x * 0.075f, y * 0.075f);
-                    float fleck = Mathf.PerlinNoise(x * 0.23f + 8f, y * 0.23f);
-                    Color grass = new Color(0.30f, 0.34f, 0.20f);
-                    Color dry = new Color(0.43f, 0.38f, 0.25f);
-                    pixels[y * 128 + x] = Color.Lerp(grass, dry, Mathf.Clamp01(n * 0.65f + fleck * 0.25f));
-                }
-                texture.SetPixels(pixels);
-                texture.Apply();
-                AssetDatabase.CreateAsset(texture, texturePath);
+                float largeNoise = Mathf.PerlinNoise(x * 0.045f + 13.1f, y * 0.045f + 7.7f);
+                float fineNoise = Mathf.PerlinNoise(x * 0.19f + 3.4f, y * 0.19f + 21.8f);
+                float variation = Mathf.Clamp01(largeNoise * 0.72f + fineNoise * 0.28f);
+                pixels[y * 128 + x] = Color.Lerp(darkColor, lightColor, variation);
             }
-            TerrainLayer layer = AssetDatabase.LoadAssetAtPath<TerrainLayer>(layerPath);
-            if (layer == null)
+
+            texture.SetPixels(pixels);
+            texture.Apply();
+            AssetDatabase.CreateAsset(texture, texturePath);
+
+            TerrainLayer layer = new TerrainLayer
             {
-                layer = new TerrainLayer();
-                layer.name = "FOB_Ground";
-                layer.diffuseTexture = texture;
-                layer.tileSize = new Vector2(1800f, 1800f);
-                AssetDatabase.CreateAsset(layer, layerPath);
-            }
-            else
-            {
-                layer.diffuseTexture = texture;
-                layer.tileSize = new Vector2(1800f, 1800f);
-                EditorUtility.SetDirty(layer);
-            }
+                name = layerName,
+                diffuseTexture = texture,
+                tileSize = new Vector2(tileSize, tileSize)
+            };
+            AssetDatabase.CreateAsset(layer, layerPath);
             return layer;
         }
+
+        private static void ApplySurfaceLayers(TerrainData data, float[,] heights, TerrainLayer[] layers,
+            float tileOriginX, float tileOriginZ, float tileSizeX, float tileSizeZ)
+        {
+            const int alphaResolution = 256;
+            data.alphamapResolution = alphaResolution;
+            data.terrainLayers = layers;
+
+            float[,,] alpha = new float[alphaResolution, alphaResolution, layers.Length];
+            for (int z = 0; z < alphaResolution; z++)
+            {
+                for (int x = 0; x < alphaResolution; x++)
+                {
+                    float u = (float)x / (alphaResolution - 1);
+                    float v = (float)z / (alphaResolution - 1);
+                    int hx = Mathf.Clamp(Mathf.RoundToInt(u * (heights.GetLength(1) - 1)), 0, heights.GetLength(1) - 1);
+                    int hz = Mathf.Clamp(Mathf.RoundToInt(v * (heights.GetLength(0) - 1)), 0, heights.GetLength(0) - 1);
+
+                    float elevation = -150f + heights[hz, hx] * 2450f;
+                    float worldZ = tileOriginZ + v * tileSizeZ;
+                    float slope = data.GetSteepness(u, v);
+
+                    float coastalSand = Mathf.Clamp01((0.20f - worldZ / 150000f) * 7f) *
+                        Mathf.Clamp01((35f - elevation) / 35f) * (1f - Mathf.Clamp01(slope / 22f));
+                    float exposedRock = Mathf.Clamp01((slope - 17f) / 28f) * 0.82f;
+                    exposedRock = Mathf.Max(exposedRock, Mathf.Clamp01((elevation - 850f) / 900f) * 0.72f);
+                    float grass = Mathf.Max(0.02f, 1f - coastalSand - exposedRock);
+
+                    float total = grass + exposedRock + coastalSand;
+                    alpha[z, x, 0] = grass / total;
+                    alpha[z, x, 1] = exposedRock / total;
+                    alpha[z, x, 2] = coastalSand / total;
+                }
+            }
+
+            data.SetAlphamaps(0, 0, alpha);
+        }
+
         private static float FractalNoise(float x, float z, float scale, int octaves, float lacunarity, float persistence)
         {
             float sum = 0f;
