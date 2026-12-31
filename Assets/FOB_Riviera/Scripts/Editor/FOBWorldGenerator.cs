@@ -180,9 +180,19 @@ namespace FOBRiviera.EditorTools
         {
             if (!AssetDatabase.IsValidFolder(TerrainFolder))
                 return;
-            string[] guids = AssetDatabase.FindAssets("t:TerrainData", new[] { TerrainFolder });
+
+            // Remove every generated asset in this dedicated folder, including
+            // stale TerrainLayer/material assets from earlier generator versions.
+            string[] guids = AssetDatabase.FindAssets(string.Empty, new[] { TerrainFolder });
             foreach (string guid in guids)
-                AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!AssetDatabase.IsValidFolder(path))
+                    AssetDatabase.DeleteAsset(path);
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
         }
 
         private static void EnsureFolder(string parent, string child)
