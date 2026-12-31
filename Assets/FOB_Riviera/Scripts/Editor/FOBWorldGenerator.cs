@@ -325,8 +325,16 @@ namespace FOBRiviera.EditorTools
 
                     // Sand is concentrated on low, gently sloping ground close to sea level,
                     // rather than being painted as a broad strip across the whole southern edge.
-                    float coastalSand = Mathf.Clamp01(1f - Mathf.Abs(elevation - 12f) / 38f) *
-                        (1f - Mathf.Clamp01(slope / 20f));
+                    float worldX = tileOriginX + u * tileSizeX;
+                    float nx = worldX / 150000f;
+                    float nz = worldZ / 150000f;
+                    float estimatedShoreline = 0.145f
+                        + 0.030f * Mathf.Sin(nx * 9.0f)
+                        + 0.018f * Mathf.Sin(nx * 22f + 1.1f);
+                    float shoreBand = Mathf.Clamp01(1f - Mathf.Abs(nz - estimatedShoreline) / 0.045f);
+                    float coastalSand = shoreBand
+                        * Mathf.Clamp01(1f - Mathf.Abs(elevation - 12f) / 30f)
+                        * (1f - Mathf.Clamp01(slope / 18f));
                     float exposedRock = Mathf.Clamp01((slope - 17f) / 28f) * 0.82f;
                     exposedRock = Mathf.Max(exposedRock, Mathf.Clamp01((elevation - 850f) / 900f) * 0.72f);
                     float grass = Mathf.Max(0.02f, 1f - coastalSand - exposedRock);
