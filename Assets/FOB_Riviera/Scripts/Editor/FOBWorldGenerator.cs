@@ -124,6 +124,7 @@ namespace FOBRiviera.EditorTools
                 }
 
                 CreateWater(worldRoot, config.worldSizeX, config.worldSizeZ);
+                CreateRegionAnchors(worldRoot, config.worldSizeX, config.worldSizeZ);
                 AssetDatabase.SaveAssets();
                 Selection.activeGameObject = worldRoot;
                 EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
@@ -395,6 +396,32 @@ namespace FOBRiviera.EditorTools
             }
 
             return max > 0f ? sum / max : 0.5f;
+        }
+
+        private static void CreateRegionAnchors(GameObject parent, float sizeX, float sizeZ)
+        {
+            // Fictional regional layout. Coordinates are normalized to the 150 x 150 km world.
+            // These are named planning anchors, not finished cities or modeled islands.
+            GameObject regions = new GameObject("FOB_REGIONS_AND_PLANNING_ANCHORS");
+            regions.transform.SetParent(parent.transform, false);
+
+            CreateRegionAnchor(regions.transform, "REGION_Belle-Rive_Capital", 0.24f, 0.235f, sizeX, sizeZ, false);
+            CreateRegionAnchor(regions.transform, "REGION_Port-Azur_Marina", 0.76f, 0.245f, sizeX, sizeZ, false);
+            CreateRegionAnchor(regions.transform, "REGION_Valcedre_Agricultural_Valley", 0.48f, 0.43f, sizeX, sizeZ, false);
+            CreateRegionAnchor(regions.transform, "REGION_Mont-Roc_Alpine_Massif", 0.82f, 0.79f, sizeX, sizeZ, false);
+            CreateRegionAnchor(regions.transform, "REGION_Iles-dOrbe_Archipelago", 0.38f, 0.075f, sizeX, sizeZ, true);
+        }
+
+        private static void CreateRegionAnchor(Transform parent, string anchorName, float nx, float nz,
+            float sizeX, float sizeZ, bool offshore)
+        {
+            float x = nx * sizeX;
+            float z = nz * sizeZ;
+            float y = offshore ? 8f : EvaluateElevation(x, z, sizeX, sizeZ) + 35f;
+
+            GameObject anchor = new GameObject(anchorName);
+            anchor.transform.SetParent(parent, false);
+            anchor.transform.position = new Vector3(x, y, z);
         }
 
         private static void CreateWater(GameObject parent, float sizeX, float sizeZ)
