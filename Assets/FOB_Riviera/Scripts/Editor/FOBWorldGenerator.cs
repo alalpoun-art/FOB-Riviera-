@@ -761,8 +761,10 @@ namespace FOBRiviera.EditorTools
             // hanging over bays or being generated in the water.
             float shoreZ = FindFirstCoastalLandZ(centerX, worldSizeX, worldSizeZ);
             float startZ = shoreZ + inlandOffset;
-            float minZ = depth * 0.5f + 150f;
-            float maxZ = worldSizeZ - depth * 0.5f - 150f;
+            // Never place a coastal settlement in the outer map strip.
+            // Keep the full town footprint at least 20 km from the south/north map edges.
+            float minZ = Mathf.Max(depth * 0.5f + 150f, 20000f + depth * 0.5f);
+            float maxZ = worldSizeZ - Mathf.Max(depth * 0.5f + 150f, 20000f + depth * 0.5f);
             float bestZ = Mathf.Clamp(startZ, minZ, maxZ);
 
             for (float candidateZ = bestZ; candidateZ <= maxZ; candidateZ += 350f)
