@@ -444,7 +444,7 @@ namespace FOBRiviera.EditorTools
             // is placed offshore, then leave a short 300 m buffer behind the promenade.
             float centerX = worldSizeX * 0.24f;
             const float cityWidth = 6000f;
-            const float cityDepth = 4800f;
+            const float cityDepth = 10000f;
             const float inlandBuffer = 450f;
             float maxShoreZ = 0f;
             const int samplesAcross = 25;
@@ -528,7 +528,7 @@ namespace FOBRiviera.EditorTools
             Material balconyMat = CreateBlockoutMaterial("FOB_BelleRive_Balcony", new Color(0.22f, 0.21f, 0.19f));
 
             int buildingIndex = 0;
-            const int rows = 12;
+            const int rows = 20;
             const int columns = 16;
             for (int row = 0; row < rows; row++)
             for (int col = 0; col < columns; col++)
