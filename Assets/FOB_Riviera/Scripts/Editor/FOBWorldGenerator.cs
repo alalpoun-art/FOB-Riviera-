@@ -406,7 +406,7 @@ namespace FOBRiviera.EditorTools
             GameObject regions = new GameObject("FOB_REGIONS_AND_PLANNING_ANCHORS");
             regions.transform.SetParent(parent.transform, false);
 
-            CreateRegionAnchor(regions.transform, "REGION_Belle-Rive_Capital", 0.24f, 0.235f, sizeX, sizeZ, false);
+            CreateRegionAnchor(regions.transform, "REGION_Belle-Rive_Capital", 0.24f, 0.18f, sizeX, sizeZ, false);
             CreateRegionAnchor(regions.transform, "REGION_Port-Azur_Marina", 0.76f, 0.245f, sizeX, sizeZ, false);
             CreateRegionAnchor(regions.transform, "REGION_Valcedre_Agricultural_Valley", 0.48f, 0.43f, sizeX, sizeZ, false);
             CreateRegionAnchor(regions.transform, "REGION_Mont-Roc_Alpine_Massif", 0.82f, 0.79f, sizeX, sizeZ, false);
@@ -430,7 +430,7 @@ namespace FOBRiviera.EditorTools
         {
             // First visible city blockout around the Belle-Rive planning anchor.
             float centerX = worldSizeX * 0.24f;
-            float centerZ = worldSizeZ * 0.235f;
+            float centerZ = worldSizeZ * 0.18f;
             const float cityWidth = 6000f;
             const float cityDepth = 4800f;
 
