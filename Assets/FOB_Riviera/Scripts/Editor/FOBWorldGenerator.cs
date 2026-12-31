@@ -1360,57 +1360,96 @@ namespace FOBRiviera.EditorTools
                 if (settlement == null) continue;
                 float cx = settlement.position.x, cz = settlement.position.z;
                 bool village = name.StartsWith("VILLAGE_");
-                float spread = village ? 5200f : 8500f;
+                float minRadius = village ? 3500f : 5500f;
+                float targetRadius = village ? 6500f : 9500f;
+                float parcelWidth = village ? 900f : 1450f;
+                float parcelDepth = village ? 720f : 1100f;
                 GameObject area = new GameObject(name + "_Zones_Peripheriques");
                 area.transform.SetParent(root.transform, false);
-                Vector2[] parcels = {
-                    new Vector2(cx - spread * 0.85f, cz + spread * 0.78f),
-                    new Vector2(cx + spread * 0.92f, cz + spread * 0.82f),
-                    new Vector2(cx - spread * 0.10f, cz + spread * 1.12f)
+
+                // Search for three separate, flat parcels on inland terrain.
+                // This replaces the old fixed offsets that placed fields in the same direction.
+                Vector2[] directions = {
+                    new Vector2(-1f, 0.55f).normalized,
+                    new Vector2(1f, 0.65f).normalized,
+                    new Vector2(0.05f, 1f).normalized
                 };
-                for (int p = 0; p < parcels.Length; p++)
+                System.Collections.Generic.List<Vector2> chosen = new System.Collections.Generic.List<Vector2>();
+                for (int p = 0; p < directions.Length; p++)
                 {
-                    Vector2 point = parcels[p];
-                    float elevation = EvaluateElevation(point.x, point.y, worldSizeX, worldSizeZ);
-                    if (elevation < 12f || point.x < 500f || point.x > worldSizeX - 500f ||
-                        point.y < 500f || point.y > worldSizeZ - 500f) continue;
-                    float ground = GetTerrainSurfaceY(worldRoot, point.x, point.y, elevation);
+                    float bestScore = float.MaxValue;
+                    Vector2 bestPoint = Vector2.zero;
+                    Vector2 desired = new Vector2(cx, cz) + directions[p] * targetRadius;
+                    for (float ox = -4500f; ox <= 4500f; ox += 900f)
+                    for (float oz = -4500f; oz <= 4500f; oz += 900f)
+                    {
+                        Vector2 candidate = desired + new Vector2(ox, oz);
+                        if (candidate.x < 1200f || candidate.x > worldSizeX - 1200f ||
+                            candidate.y < 1200f || candidate.y > worldSizeZ - 1200f) continue;
+                        float coastZ = EvaluateCoastLine(candidate.x, candidate.y, worldSizeX, worldSizeZ) * worldSizeZ;
+                        if (candidate.y < coastZ + 2800f) continue;
+                        float elevation = EvaluateElevation(candidate.x, candidate.y, worldSizeX, worldSizeZ);
+                        if (elevation < 18f || elevation > 420f) continue;
+                        float slope = Mathf.Abs(EvaluateElevation(candidate.x + 700f, candidate.y, worldSizeX, worldSizeZ) - elevation)
+                            + Mathf.Abs(EvaluateElevation(candidate.x - 700f, candidate.y, worldSizeX, worldSizeZ) - elevation)
+                            + Mathf.Abs(EvaluateElevation(candidate.x, candidate.y + 700f, worldSizeX, worldSizeZ) - elevation)
+                            + Mathf.Abs(EvaluateElevation(candidate.x, candidate.y - 700f, worldSizeX, worldSizeZ) - elevation);
+                        if (slope > 145f) continue;
+                        bool tooClose = false;
+                        foreach (Vector2 previous in chosen)
+                            if (Vector2.Distance(candidate, previous) < 4200f) tooClose = true;
+                        if (tooClose) continue;
+                        float score = Vector2.Distance(candidate, desired) + slope * 18f + Mathf.Abs(elevation - 85f) * 4f;
+                        if (score < bestScore) { bestScore = score; bestPoint = candidate; }
+                    }
+                    if (bestScore == float.MaxValue) continue;
+                    chosen.Add(bestPoint);
+                    float ground = GetTerrainSurfaceY(worldRoot, bestPoint.x, bestPoint.y,
+                        EvaluateElevation(bestPoint.x, bestPoint.y, worldSizeX, worldSizeZ));
                     CreateValcedreBox(area.transform, "Parcelle_Agricole_" + (p + 1),
-                        new Vector3(point.x, ground + 0.25f, point.y),
-                        new Vector3(village ? 720f : 1050f, 0.5f, village ? 560f : 760f), field);
+                        new Vector3(bestPoint.x, ground + 0.25f, bestPoint.y),
+                        new Vector3(parcelWidth, 0.5f, parcelDepth), field);
+                    Vector2 farm = bestPoint + new Vector2(parcelWidth * 0.22f, parcelDepth * 0.18f);
+                    float farmGround = GetTerrainSurfaceY(worldRoot, farm.x, farm.y,
+                        EvaluateElevation(farm.x, farm.y, worldSizeX, worldSizeZ));
                     CreateValcedreBox(area.transform, name.Contains("Mont-Roc") ? "Bergerie_" + (p + 1) : "Ferme_Bastide_" + (p + 1),
-                        new Vector3(point.x + 190f, ground + 13f, point.y + 120f),
-                        new Vector3(170f, 26f, 125f), barn);
+                        new Vector3(farm.x, farmGround + 13f, farm.y), new Vector3(170f, 26f, 125f), barn);
                     if (!name.Contains("Mont-Roc"))
                         CreateValcedreBox(area.transform, "Toit_Ferme_" + (p + 1),
-                            new Vector3(point.x + 190f, ground + 27f, point.y + 120f),
-                            new Vector3(185f, 3f, 140f), roof);
+                            new Vector3(farm.x, farmGround + 27f, farm.y), new Vector3(185f, 3f, 140f), roof);
                     for (int t = 0; t < 5; t++)
                     {
-                        float tx = point.x - 260f + t * 125f, tz = point.y + 300f;
+                        float tx = bestPoint.x - 260f + t * 125f, tz = bestPoint.y + parcelDepth * 0.38f;
                         if (EvaluateElevation(tx, tz, worldSizeX, worldSizeZ) < 8f) continue;
                         CreateBlockoutTree(area.transform, "Arbre_Verger_" + p + "_" + t,
                             tx, tz, worldSizeX, worldSizeZ, trunk, leaves);
                     }
                 }
-                Vector2 activity = new Vector2(cx + spread * 1.05f, cz - spread * 0.72f);
-                if (EvaluateElevation(activity.x, activity.y, worldSizeX, worldSizeZ) >= 12f &&
-                    activity.x > 300f && activity.x < worldSizeX - 300f &&
-                    activity.y > 300f && activity.y < worldSizeZ - 300f)
+
+                // Artisan activity is placed on a separate searched inland site.
+                Vector2 activityDesired = new Vector2(cx, cz) + new Vector2(1f, -0.35f).normalized * (targetRadius + 2500f);
+                bool activityCreated = false;
+                for (int ring = 0; ring < 6 && !activityCreated; ring++)
+                for (int angle = 0; angle < 12 && !activityCreated; angle++)
                 {
-                    float ground = GetTerrainSurfaceY(worldRoot, activity.x, activity.y,
-                        EvaluateElevation(activity.x, activity.y, worldSizeX, worldSizeZ));
+                    float radians = angle * Mathf.PI / 6f;
+                    Vector2 point = activityDesired + new Vector2(Mathf.Cos(radians), Mathf.Sin(radians)) * (ring * 900f);
+                    if (point.x < 500f || point.x > worldSizeX - 500f || point.y < 500f || point.y > worldSizeZ - 500f) continue;
+                    float h = EvaluateElevation(point.x, point.y, worldSizeX, worldSizeZ);
+                    float coastZ = EvaluateCoastLine(point.x, point.y, worldSizeX, worldSizeZ) * worldSizeZ;
+                    if (h < 18f || h > 500f || point.y < coastZ + 2500f) continue;
+                    float ground = GetTerrainSurfaceY(worldRoot, point.x, point.y, h);
                     CreateValcedreBox(area.transform, "Zone_Artisanale_Ateliers",
-                        new Vector3(activity.x, ground + 0.4f, activity.y),
-                        new Vector3(village ? 420f : 850f, 0.8f, village ? 320f : 620f), yard);
+                        new Vector3(point.x, ground + 0.4f, point.y),
+                        new Vector3(village ? 520f : 1000f, 0.8f, village ? 400f : 720f), yard);
                     CreateValcedreBox(area.transform, "Atelier_Entrepot",
-                        new Vector3(activity.x, ground + 12f, activity.y),
+                        new Vector3(point.x, ground + 12f, point.y),
                         new Vector3(village ? 95f : 180f, 24f, village ? 75f : 140f), workshop);
+                    activityCreated = true;
                 }
             }
-            Debug.Log("FOB RIVIERA: farms, orchards, mountain sheepfolds and artisan/service plots added around all seven settlements.");
+            Debug.Log("FOB RIVIERA: agricultural parcels repositioned by terrain search around all seven settlements; fields are spread across separate inland flat sites.");
         }
-
 
 
         private static void CreateRegionalRoadNetwork(Transform worldRoot, float worldSizeX, float worldSizeZ)
