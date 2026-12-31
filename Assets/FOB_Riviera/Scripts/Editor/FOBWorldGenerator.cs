@@ -1410,8 +1410,8 @@ namespace FOBRiviera.EditorTools
             regional.transform.SetParent(root.transform, false);
             for (int region = 0; region < 6; region++)
             {
-                float targetX = worldSizeX * (0.10f + region * 0.16f);
-                float targetZ = worldSizeZ * (0.30f + (region % 2) * 0.13f);
+                float targetX = worldSizeX * (0.18f + region * 0.128f);
+                float targetZ = worldSizeZ * (0.42f + (region % 2) * 0.10f);
                 Vector2 site = FindAgriculturalSite(new Vector2(targetX, targetZ), 1150f, 900f,
                     worldSizeX, worldSizeZ, false, new System.Collections.Generic.List<Vector2>(), 9000f, 24000f);
                 if (site == Vector2.zero) continue;
@@ -1473,8 +1473,8 @@ namespace FOBRiviera.EditorTools
             float low = float.MaxValue, high = float.MinValue;
             foreach (Vector2 point in samples)
             {
-                if (point.x < 1500f || point.x > worldSizeX - 1500f ||
-                    point.y < 1500f || point.y > worldSizeZ - 1500f) return false;
+                if (point.x < 22000f || point.x > worldSizeX - 22000f ||
+                    point.y < 18000f || point.y > worldSizeZ - 18000f) return false;
                 float elevation = EvaluateElevation(point.x, point.y, worldSizeX, worldSizeZ);
                 float coast = EvaluateCoastLine(point.x, point.y, worldSizeX, worldSizeZ) * worldSizeZ;
                 if (elevation < 15f || elevation > (foothills ? 460f : 390f)) return false;
