@@ -206,28 +206,49 @@ namespace FOBRiviera.EditorTools
         {
             float nx = x / worldX;
             float nz = z / worldZ;
+
+            // Coastal foothills rise gradually inland; the two mountain belts
+            // are narrower so they read as ranges rather than rolling waves.
             float coastLine = 0.145f + 0.035f * Mathf.Sin(nx * 10.5f) + 0.022f * Mathf.Sin(nx * 24f + 1.1f);
             float inland = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(coastLine - 0.012f, coastLine + 0.10f, nz));
+
             float broad = FractalNoise(x + 12000f, z - 8000f, 0.000035f, 5, 2.0f, 0.52f);
             float hills = FractalNoise(x, z, 0.00011f, 5, 2.05f, 0.5f);
             float detail = FractalNoise(x - 27000f, z + 19000f, 0.00055f, 4, 2.1f, 0.48f);
+
             float ridgeCenterA = 0.64f + 0.055f * Mathf.Sin(nx * 7.5f) + 0.025f * Mathf.Sin(nx * 19f);
             float ridgeCenterB = 0.84f + 0.025f * Mathf.Sin(nx * 11f + 0.7f);
-            float beltA = Mathf.Exp(-Mathf.Pow((nz - ridgeCenterA) / 0.145f, 2f));
-            float beltB = Mathf.Exp(-Mathf.Pow((nz - ridgeCenterB) / 0.105f, 2f));
-            float ridgeNoise = Mathf.Abs(FractalNoise(x + 51000f, z - 33000f, 0.000095f, 5, 2.0f, 0.53f) - 0.5f) * 2f;
-            float mountainMass = Mathf.Clamp01(beltA * (0.62f + ridgeNoise * 0.55f) + beltB * (0.35f + ridgeNoise * 0.35f));
-            float elevation = -55f + inland * (65f + broad * 145f + hills * 260f)
-                + mountainMass * (650f + ridgeNoise * 1050f)
-                + Mathf.Pow(mountainMass, 2.2f) * (180f + broad * 240f) + detail * 38f;
+            float beltA = Mathf.Exp(-Mathf.Pow((nz - ridgeCenterA) / 0.090f, 2f));
+            float beltB = Mathf.Exp(-Mathf.Pow((nz - ridgeCenterB) / 0.075f, 2f));
+
+            float mountainNoise = FractalNoise(x + 51000f, z - 33000f, 0.000095f, 5, 2.0f, 0.53f);
+            float ridgeNoise = Mathf.Abs(mountainNoise - 0.5f) * 2f;
+            float ridgeLines = Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(
+                FractalNoise(x - 18000f, z + 44000f, 0.00019f, 4, 2.05f, 0.52f) - 0.5f) * 2f), 1.7f);
+
+            float mountainMass = Mathf.Clamp01(
+                beltA * (0.72f + ridgeNoise * 0.48f) +
+                beltB * (0.48f + ridgeNoise * 0.42f));
+
+            float foothills = inland * (45f + broad * 115f + hills * 230f);
+            float mountainBody = mountainMass * (760f + ridgeNoise * 850f);
+            float sharpPeaks = Mathf.Pow(mountainMass, 2.7f) * (260f + broad * 220f + ridgeLines * 520f);
+            float elevation = -55f + foothills + mountainBody + sharpPeaks + detail * 32f;
+
+            // Carve broad valleys through the ranges, with smaller rugged cuts
+            // to break up the smooth procedural surfaces.
             float valleyA = Mathf.Exp(-Mathf.Pow((nx - (0.31f + 0.035f * Mathf.Sin(nz * 8f))) / 0.045f, 2f));
             float valleyB = Mathf.Exp(-Mathf.Pow((nx - (0.69f + 0.03f * Mathf.Sin(nz * 10f))) / 0.052f, 2f));
-            elevation -= (valleyA + valleyB) * inland * (120f + mountainMass * 260f);
+            float valleyCut = (valleyA + valleyB) * inland * (150f + mountainMass * 360f);
+            float ruggedCuts = detail * mountainMass * 95f;
+            elevation -= valleyCut - ruggedCuts;
+
             if (nz < coastLine + 0.018f)
             {
                 float shore = Mathf.InverseLerp(coastLine - 0.035f, coastLine + 0.018f, nz);
                 elevation = Mathf.Lerp(-105f, Mathf.Max(-4f, elevation * 0.38f), shore);
             }
+
             return Mathf.Clamp(elevation, -120f, 2200f);
         }
 
