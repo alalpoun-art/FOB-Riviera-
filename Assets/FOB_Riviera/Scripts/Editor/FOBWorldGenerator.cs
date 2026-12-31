@@ -617,11 +617,11 @@ namespace FOBRiviera.EditorTools
             // not at arbitrary fixed Z coordinates. Each settlement is kept inland.
             CreateSettlement(worldParent, "VILLE_Cap-Roselin", 0.075f, 5200f, 1900f, 1500f, 7, 5, worldSizeX, worldSizeZ);
             CreateSettlement(worldParent, "VILLE_Baie-des-Pins", 0.425f, 5600f, 2100f, 1600f, 7, 5, worldSizeX, worldSizeZ);
-            CreateSettlement(worldParent, "VILLE_Port-Azur", 0.755f, 6200f, 2400f, 1800f, 8, 5, worldSizeX, worldSizeZ);
-            CreateSettlement(worldParent, "VILLE_Saint-Lys-des-Mers", 0.915f, 5000f, 1800f, 1400f, 6, 5, worldSizeX, worldSizeZ);
+            CreateSettlement(worldParent, "VILLE_Port-Azur", 0.755f, 1800f, 2400f, 1800f, 8, 5, worldSizeX, worldSizeZ);
+            CreateSettlement(worldParent, "VILLE_Saint-Lys-des-Mers", 0.915f, 2600f, 1800f, 1400f, 6, 5, worldSizeX, worldSizeZ);
             CreateSettlement(worldParent, "VILLAGE_Valcedre", 0.455f, 16500f, 1050f, 850f, 5, 4, worldSizeX, worldSizeZ);
             CreateSettlement(worldParent, "VILLAGE_Vieux-Cedre", 0.615f, 19000f, 850f, 700f, 4, 4, worldSizeX, worldSizeZ);
-            CreateSettlement(worldParent, "VILLAGE_Mont-Roc", 0.825f, 22500f, 900f, 750f, 4, 4, worldSizeX, worldSizeZ);
+            CreateSettlement(worldParent, "VILLAGE_Mont-Roc", 0.825f, 85000f, 900f, 750f, 4, 4, worldSizeX, worldSizeZ);
             Debug.Log("FOB RIVIERA: added 4 coastal towns and 3 inland villages, positioned from the generated shoreline.");
         }
 
