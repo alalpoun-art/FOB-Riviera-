@@ -130,6 +130,7 @@ namespace FOBRiviera.EditorTools
                 CreateSettlementAccessRoads(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 CreateSettlementPeripheralLandmarks(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 CreateRuralAndActivityZones(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
+                CreateRegionalRoadNetwork(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 AssetDatabase.SaveAssets();
                 Selection.activeGameObject = worldRoot;
                 EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
@@ -1407,6 +1408,86 @@ namespace FOBRiviera.EditorTools
                 }
             }
             Debug.Log("FOB RIVIERA: farms, orchards, mountain sheepfolds and artisan/service plots added around all seven settlements.");
+        }
+
+
+        private static void CreateRegionalRoadNetwork(Transform worldRoot, float worldSizeX, float worldSizeZ)
+        {
+            string[] names = {
+                "VILLE_Cap-Roselin", "VILLE_Baie-des-Pins", "VILLE_Port-Azur",
+                "VILLE_Saint-Lys-des-Mers", "VILLAGE_Valcedre",
+                "VILLAGE_Vieux-Cedre", "VILLAGE_Mont-Roc"
+            };
+            System.Collections.Generic.List<Vector2> points = new System.Collections.Generic.List<Vector2>();
+            System.Collections.Generic.List<string> labels = new System.Collections.Generic.List<string>();
+            foreach (string name in names)
+            {
+                Transform settlement = worldRoot.Find(name + "_Blockout");
+                if (settlement == null) continue;
+                points.Add(new Vector2(settlement.position.x, settlement.position.z));
+                labels.Add(name);
+            }
+            if (points.Count < 2) return;
+
+            Material mainRoad = CreateBlockoutMaterial("FOB_Regional_Main_Road", new Color(0.12f, 0.13f, 0.14f));
+            Material shoulder = CreateBlockoutMaterial("FOB_Regional_Road_Marking", new Color(0.72f, 0.68f, 0.55f));
+            GameObject root = new GameObject("Reseau_Routier_Regional_Principal");
+            root.transform.SetParent(worldRoot, false);
+
+            // Prim-style spanning network: connect each new commune by the shortest
+            // candidate route whose sampled path stays on land.
+            bool[] connected = new bool[points.Count];
+            connected[0] = true;
+            int links = 0;
+            for (int step = 1; step < points.Count; step++)
+            {
+                float bestDistance = float.MaxValue;
+                int bestFrom = -1, bestTo = -1;
+                Vector2 bestControl = Vector2.zero;
+                for (int a = 0; a < points.Count; a++)
+                {
+                    if (!connected[a]) continue;
+                    for (int b = 0; b < points.Count; b++)
+                    {
+                        if (connected[b]) continue;
+                        Vector2 delta = points[b] - points[a];
+                        float distance = delta.magnitude;
+                        if (distance >= bestDistance || distance > 60000f) continue;
+                        Vector2 perpendicular = new Vector2(-delta.y, delta.x).normalized;
+                        Vector2 control = (points[a] + points[b]) * 0.5f + perpendicular * Mathf.Min(1800f, distance * 0.10f);
+                        bool staysOnLand = true;
+                        for (int sample = 0; sample <= 16; sample++)
+                        {
+                            float t = sample / 16f;
+                            float oneMinus = 1f - t;
+                            Vector2 p = oneMinus * oneMinus * points[a] + 2f * oneMinus * t * control + t * t * points[b];
+                            if (p.x < 100f || p.x > worldSizeX - 100f || p.y < 100f || p.y > worldSizeZ - 100f ||
+                                EvaluateElevation(p.x, p.y, worldSizeX, worldSizeZ) < 10f)
+                            {
+                                staysOnLand = false;
+                                break;
+                            }
+                        }
+                        if (staysOnLand)
+                        {
+                            bestDistance = distance;
+                            bestFrom = a;
+                            bestTo = b;
+                            bestControl = control;
+                        }
+                    }
+                }
+                if (bestTo < 0) break;
+                CreateCurvedAccessRoad(root.transform,
+                    "Route_Regionale_" + labels[bestFrom] + "_vers_" + labels[bestTo],
+                    points[bestFrom], bestControl, points[bestTo],
+                    24f, mainRoad, worldRoot, worldSizeX, worldSizeZ);
+                connected[bestTo] = true;
+                links++;
+            }
+
+            Debug.Log("FOB RIVIERA: regional road network generated with " + links +
+                " land-safe inter-commune links. If fewer than six appear, some settlements need route corridors adjusted.");
         }
 
     }
