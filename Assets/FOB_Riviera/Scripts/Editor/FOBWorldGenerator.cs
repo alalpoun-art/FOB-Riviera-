@@ -1411,6 +1411,7 @@ namespace FOBRiviera.EditorTools
         }
 
 
+
         private static void CreateRegionalRoadNetwork(Transform worldRoot, float worldSizeX, float worldSizeZ)
         {
             string[] names = {
@@ -1430,18 +1431,18 @@ namespace FOBRiviera.EditorTools
             if (points.Count < 2) return;
 
             Material mainRoad = CreateBlockoutMaterial("FOB_Regional_Main_Road", new Color(0.12f, 0.13f, 0.14f));
-            Material shoulder = CreateBlockoutMaterial("FOB_Regional_Road_Marking", new Color(0.72f, 0.68f, 0.55f));
             GameObject root = new GameObject("Reseau_Routier_Regional_Principal");
             root.transform.SetParent(worldRoot, false);
 
-            // Prim-style spanning network: connect each new commune by the shortest
-            // candidate route whose sampled path stays on land.
+            // Build a connected network. For every candidate link, test several
+            // Bezier control points, including inland detours, because a single
+            // perpendicular curve can cross a bay even when both towns are on land.
             bool[] connected = new bool[points.Count];
             connected[0] = true;
             int links = 0;
             for (int step = 1; step < points.Count; step++)
             {
-                float bestDistance = float.MaxValue;
+                float bestScore = float.MaxValue;
                 int bestFrom = -1, bestTo = -1;
                 Vector2 bestControl = Vector2.zero;
                 for (int a = 0; a < points.Count; a++)
@@ -1452,32 +1453,62 @@ namespace FOBRiviera.EditorTools
                         if (connected[b]) continue;
                         Vector2 delta = points[b] - points[a];
                         float distance = delta.magnitude;
-                        if (distance >= bestDistance || distance > 60000f) continue;
+                        if (distance < 1f || distance > 120000f) continue;
                         Vector2 perpendicular = new Vector2(-delta.y, delta.x).normalized;
-                        Vector2 control = (points[a] + points[b]) * 0.5f + perpendicular * Mathf.Min(1800f, distance * 0.10f);
-                        bool staysOnLand = true;
-                        for (int sample = 0; sample <= 16; sample++)
+                        bool foundForPair = false;
+                        float pairScore = float.MaxValue;
+                        Vector2 pairControl = Vector2.zero;
+
+                        for (int side = -1; side <= 1; side++)
+                        for (int detour = 0; detour <= 5; detour++)
                         {
-                            float t = sample / 16f;
-                            float oneMinus = 1f - t;
-                            Vector2 p = oneMinus * oneMinus * points[a] + 2f * oneMinus * t * control + t * t * points[b];
-                            if (p.x < 100f || p.x > worldSizeX - 100f || p.y < 100f || p.y > worldSizeZ - 100f ||
-                                EvaluateElevation(p.x, p.y, worldSizeX, worldSizeZ) < 10f)
+                            float sideOffset = side * detour * 2500f;
+                            float inlandOffset = detour * 5000f;
+                            Vector2 control = (points[a] + points[b]) * 0.5f
+                                + perpendicular * sideOffset + Vector2.up * inlandOffset;
+                            bool land = true;
+                            float pathLength = 0f;
+                            Vector2 previous = points[a];
+                            for (int sample = 1; sample <= 32; sample++)
                             {
-                                staysOnLand = false;
-                                break;
+                                float t = sample / 32f;
+                                float oneMinus = 1f - t;
+                                Vector2 p = oneMinus * oneMinus * points[a]
+                                    + 2f * oneMinus * t * control + t * t * points[b];
+                                if (p.x < 100f || p.x > worldSizeX - 100f ||
+                                    p.y < 100f || p.y > worldSizeZ - 100f ||
+                                    EvaluateElevation(p.x, p.y, worldSizeX, worldSizeZ) < 5f)
+                                {
+                                    land = false;
+                                    break;
+                                }
+                                pathLength += Vector2.Distance(previous, p);
+                                previous = p;
+                            }
+                            if (land && pathLength < pairScore)
+                            {
+                                pairScore = pathLength;
+                                pairControl = control;
+                                foundForPair = true;
                             }
                         }
-                        if (staysOnLand)
+
+                        if (foundForPair && pairScore < bestScore)
                         {
-                            bestDistance = distance;
+                            bestScore = pairScore;
                             bestFrom = a;
                             bestTo = b;
-                            bestControl = control;
+                            bestControl = pairControl;
                         }
                     }
                 }
-                if (bestTo < 0) break;
+
+                if (bestTo < 0)
+                {
+                    Debug.LogWarning("FOB RIVIERA: no safe land corridor found for the next regional road link. Check settlement positions/coastline.");
+                    break;
+                }
+
                 CreateCurvedAccessRoad(root.transform,
                     "Route_Regionale_" + labels[bestFrom] + "_vers_" + labels[bestTo],
                     points[bestFrom], bestControl, points[bestTo],
@@ -1487,7 +1518,7 @@ namespace FOBRiviera.EditorTools
             }
 
             Debug.Log("FOB RIVIERA: regional road network generated with " + links +
-                " land-safe inter-commune links. If fewer than six appear, some settlements need route corridors adjusted.");
+                " land-safe inter-commune links out of " + (points.Count - 1) + " required.");
         }
 
     }
