@@ -1342,210 +1342,177 @@ namespace FOBRiviera.EditorTools
 
         private static void CreateRuralAndActivityZones(Transform worldRoot, float worldSizeX, float worldSizeZ)
         {
-            string[] names = { "VILLE_Cap-Roselin", "VILLE_Baie-des-Pins", "VILLE_Port-Azur",
-                "VILLE_Saint-Lys-des-Mers", "VILLAGE_Valcedre", "VILLAGE_Vieux-Cedre", "VILLAGE_Mont-Roc" };
-            Material field = CreateBlockoutMaterial("FOB_Rural_Field", new Color(0.38f, 0.34f, 0.19f));
-            Material barn = CreateBlockoutMaterial("FOB_Rural_Barn", new Color(0.57f, 0.39f, 0.25f));
-            Material roof = CreateBlockoutMaterial("FOB_Rural_Barn_Roof", new Color(0.36f, 0.19f, 0.13f));
-            Material workshop = CreateBlockoutMaterial("FOB_Activity_Workshop", new Color(0.48f, 0.50f, 0.48f));
-            Material yard = CreateBlockoutMaterial("FOB_Activity_Yard", new Color(0.34f, 0.32f, 0.28f));
-            Material trunk = CreateBlockoutMaterial("FOB_Rural_Tree_Trunk", new Color(0.25f, 0.16f, 0.09f));
-            Material leaves = CreateBlockoutMaterial("FOB_Rural_Tree_Leaves", new Color(0.20f, 0.32f, 0.14f));
-            GameObject root = new GameObject("Zones_Agricoles_Hameaux_et_Activites");
+            // Complete rewrite: all agricultural areas are generated from validated
+            // flat-land sites. No legacy parcel coordinates or old fallback positions.
+            Material[] fieldMaterials = {
+                CreateBlockoutMaterial("FOB_Agriculture_Field_Gold", new Color(0.43f, 0.37f, 0.19f)),
+                CreateBlockoutMaterial("FOB_Agriculture_Field_Olive", new Color(0.30f, 0.34f, 0.17f)),
+                CreateBlockoutMaterial("FOB_Agriculture_Vineyard", new Color(0.24f, 0.31f, 0.15f)),
+                CreateBlockoutMaterial("FOB_Agriculture_Orchard", new Color(0.20f, 0.29f, 0.13f))
+            };
+            Material barn = CreateBlockoutMaterial("FOB_Agriculture_Barn_Stone", new Color(0.69f, 0.59f, 0.43f));
+            Material roof = CreateBlockoutMaterial("FOB_Agriculture_Barn_Roof", new Color(0.43f, 0.17f, 0.11f));
+            Material trunk = CreateBlockoutMaterial("FOB_Agriculture_Tree_Trunk", new Color(0.25f, 0.16f, 0.08f));
+            Material canopy = CreateBlockoutMaterial("FOB_Agriculture_Tree_Canopy", new Color(0.19f, 0.32f, 0.13f));
+
+            GameObject root = new GameObject("ZONES_AGRICOLES_RECONSTRUITES");
             root.transform.SetParent(worldRoot, false);
 
-            foreach (string name in names)
+            string[] settlements = {
+                "VILLE_Cap-Roselin", "VILLE_Baie-des-Pins", "VILLE_Port-Azur",
+                "VILLE_Saint-Lys-des-Mers", "VILLAGE_Valcedre",
+                "VILLAGE_Vieux-Cedre", "VILLAGE_Mont-Roc"
+            };
+
+            int totalParcels = 0;
+            for (int i = 0; i < settlements.Length; i++)
             {
-                Transform settlement = worldRoot.Find(name + "_Blockout");
-                if (settlement == null) continue;
-                float cx = settlement.position.x, cz = settlement.position.z;
-                bool village = name.StartsWith("VILLAGE_");
-                float minRadius = village ? 3500f : 5500f;
-                float targetRadius = village ? 6500f : 9500f;
-                float parcelWidth = village ? 900f : 1450f;
-                float parcelDepth = village ? 720f : 1100f;
+                Transform town = worldRoot.Find(settlements[i] + "_Blockout");
+                if (town == null) continue;
 
-                // Corrected agricultural corridors: coastal towns search inland (positive Z),
-                // while Mont-Roc searches lower foothills. Every parcel is validated across
-                // its footprint, not just at its centre, to prevent fields on cliffs or water.
-                Vector2[] directions;
-                if (name.Contains("Port-Azur"))
-                {
-                    minRadius = 9000f;
-                    targetRadius = 15500f;
-                    parcelWidth = 1250f;
-                    parcelDepth = 950f;
-                    directions = new[] {
-                        new Vector2(-0.58f, 0.82f).normalized,
-                        new Vector2(0.58f, 0.82f).normalized,
-                        new Vector2(0f, 1f)
-                    };
-                }
-                else if (name.Contains("Saint-Lys"))
-                {
-                    minRadius = 8000f;
-                    targetRadius = 14500f;
-                    parcelWidth = 1250f;
-                    parcelDepth = 950f;
-                    directions = new[] {
-                        new Vector2(-0.55f, 0.84f).normalized,
-                        new Vector2(0.55f, 0.84f).normalized,
-                        new Vector2(0f, 1f)
-                    };
-                }
-                else if (name.Contains("Mont-Roc"))
-                {
-                    minRadius = 5000f;
-                    targetRadius = 9000f;
-                    parcelWidth = 950f;
-                    parcelDepth = 780f;
-                    directions = new[] {
-                        new Vector2(-1f, 0.18f).normalized,
-                        new Vector2(1f, 0.18f).normalized,
-                        new Vector2(0f, -1f)
-                    };
-                }
-                else
-                {
-                    directions = new[] {
-                        new Vector2(-1f, 0.55f).normalized,
-                        new Vector2(1f, 0.65f).normalized,
-                        new Vector2(0.05f, 1f).normalized
-                    };
-                }
+                bool mountainVillage = settlements[i].Contains("Mont-Roc");
+                bool coastalTown = settlements[i].StartsWith("VILLE_");
+                float parcelW = mountainVillage ? 850f : (coastalTown ? 1250f : 950f);
+                float parcelD = mountainVillage ? 700f : (coastalTown ? 950f : 760f);
+                float radius = mountainVillage ? 7500f : (coastalTown ? 14500f : 6500f);
 
-                GameObject area = new GameObject(name + "_Zones_Peripheriques");
-                area.transform.SetParent(root.transform, false);
+                // Coastal communes: fields are placed on the inland (+Z) side.
+                // Mont-Roc: fields follow the lower foothills around the village.
+                Vector2[] dirs = mountainVillage
+                    ? new[] { new Vector2(-1f, 0.22f), new Vector2(1f, 0.22f), new Vector2(0f, -1f) }
+                    : new[] { new Vector2(-0.55f, 0.84f), new Vector2(0.55f, 0.84f), new Vector2(0f, 1f) };
 
-                System.Collections.Generic.List<Vector2> chosen = new System.Collections.Generic.List<Vector2>();
-                int createdForSettlement = 0;
-                for (int p = 0; p < directions.Length; p++)
+                GameObject commune = new GameObject(settlements[i] + "_Parcelles_et_Fermes");
+                commune.transform.SetParent(root.transform, false);
+                System.Collections.Generic.List<Vector2> used = new System.Collections.Generic.List<Vector2>();
+
+                for (int p = 0; p < dirs.Length; p++)
                 {
-                    float bestScore = float.MaxValue;
-                    Vector2 bestPoint = Vector2.zero;
-                    Vector2 desired = new Vector2(cx, cz) + directions[p] * targetRadius;
-
-                    // Wider, finer search so the result can move around unsuitable terrain.
-                    for (float ox = -10000f; ox <= 10000f; ox += 650f)
-                    for (float oz = -10000f; oz <= 10000f; oz += 650f)
+                    Vector2 desired = new Vector2(town.position.x, town.position.z) + dirs[p].normalized * radius;
+                    Vector2 site = FindAgriculturalSite(desired, parcelW, parcelD, worldSizeX, worldSizeZ,
+                        mountainVillage, used, 4200f, 13500f);
+                    if (site == Vector2.zero)
                     {
-                        Vector2 candidate = desired + new Vector2(ox, oz);
-                        if (candidate.x < 2500f || candidate.x > worldSizeX - 2500f ||
-                            candidate.y < 2500f || candidate.y > worldSizeZ - 2500f) continue;
-
-                        float coastZ = EvaluateCoastLine(candidate.x, candidate.y, worldSizeX, worldSizeZ) * worldSizeZ;
-                        if (!name.Contains("Mont-Roc") && candidate.y < coastZ + 7000f) continue;
-
-                        float centreHeight = EvaluateElevation(candidate.x, candidate.y, worldSizeX, worldSizeZ);
-                        float minHeight = name.Contains("Mont-Roc") ? 25f : 20f;
-                        float maxHeight = name.Contains("Mont-Roc") ? 420f : 360f;
-                        if (centreHeight < minHeight || centreHeight > maxHeight) continue;
-
-                        // Test centre, corners and edge midpoints across the complete parcel.
-                        float halfW = parcelWidth * 0.5f;
-                        float halfD = parcelDepth * 0.5f;
-                        Vector2[] samples = {
-                            candidate,
-                            candidate + new Vector2(-halfW, -halfD),
-                            candidate + new Vector2(-halfW, halfD),
-                            candidate + new Vector2(halfW, -halfD),
-                            candidate + new Vector2(halfW, halfD),
-                            candidate + new Vector2(-halfW, 0f),
-                            candidate + new Vector2(halfW, 0f),
-                            candidate + new Vector2(0f, -halfD),
-                            candidate + new Vector2(0f, halfD)
-                        };
-                        float lowest = float.MaxValue;
-                        float highest = float.MinValue;
-                        bool allLand = true;
-                        foreach (Vector2 sample in samples)
-                        {
-                            if (sample.x < 1200f || sample.x > worldSizeX - 1200f ||
-                                sample.y < 1200f || sample.y > worldSizeZ - 1200f)
-                            { allLand = false; break; }
-                            float sampleCoast = EvaluateCoastLine(sample.x, sample.y, worldSizeX, worldSizeZ) * worldSizeZ;
-                            float h = EvaluateElevation(sample.x, sample.y, worldSizeX, worldSizeZ);
-                            if (h < 12f || (!name.Contains("Mont-Roc") && sample.y < sampleCoast + 4500f))
-                            { allLand = false; break; }
-                            lowest = Mathf.Min(lowest, h);
-                            highest = Mathf.Max(highest, h);
-                        }
-                        if (!allLand) continue;
-
-                        float reliefAcrossParcel = highest - lowest;
-                        float maxRelief = name.Contains("Mont-Roc") ? 32f : 24f;
-                        if (reliefAcrossParcel > maxRelief) continue;
-
-                        bool tooClose = false;
-                        foreach (Vector2 previous in chosen)
-                            if (Vector2.Distance(candidate, previous) < minRadius) { tooClose = true; break; }
-                        if (tooClose) continue;
-
-                        float score = Vector2.Distance(candidate, desired)
-                            + reliefAcrossParcel * 95f
-                            + Mathf.Abs(centreHeight - (name.Contains("Mont-Roc") ? 160f : 75f)) * 5f;
-                        if (score < bestScore)
-                        {
-                            bestScore = score;
-                            bestPoint = candidate;
-                        }
-                    }
-
-                    if (bestScore == float.MaxValue)
-                    {
-                        Debug.LogWarning("FOB RIVIERA: no suitable flat agricultural parcel found for " + name + " (parcel " + (p + 1) + "). No bad fallback placement was created.");
+                        Debug.LogWarning("FOB RIVIERA: no validated agricultural site found for " + settlements[i] + " parcel " + (p + 1));
                         continue;
                     }
-
-                    chosen.Add(bestPoint);
-                    createdForSettlement++;
-                    float ground = GetTerrainSurfaceY(worldRoot, bestPoint.x, bestPoint.y,
-                        EvaluateElevation(bestPoint.x, bestPoint.y, worldSizeX, worldSizeZ));
-                    CreateValcedreBox(area.transform, "Parcelle_Agricole_" + (p + 1),
-                        new Vector3(bestPoint.x, ground + 0.25f, bestPoint.y),
-                        new Vector3(parcelWidth, 0.5f, parcelDepth), field);
-                    Vector2 farm = bestPoint + new Vector2(parcelWidth * 0.22f, parcelDepth * 0.18f);
-                    float farmGround = GetTerrainSurfaceY(worldRoot, farm.x, farm.y,
-                        EvaluateElevation(farm.x, farm.y, worldSizeX, worldSizeZ));
-                    CreateValcedreBox(area.transform, name.Contains("Mont-Roc") ? "Bergerie_" + (p + 1) : "Ferme_Bastide_" + (p + 1),
-                        new Vector3(farm.x, farmGround + 13f, farm.y), new Vector3(170f, 26f, 125f), barn);
-                    if (!name.Contains("Mont-Roc"))
-                        CreateValcedreBox(area.transform, "Toit_Ferme_" + (p + 1),
-                            new Vector3(farm.x, farmGround + 27f, farm.y), new Vector3(185f, 3f, 140f), roof);
-                    for (int t = 0; t < 5; t++)
-                    {
-                        float tx = bestPoint.x - 260f + t * 125f, tz = bestPoint.y + parcelDepth * 0.38f;
-                        if (EvaluateElevation(tx, tz, worldSizeX, worldSizeZ) < 8f) continue;
-                        CreateBlockoutTree(area.transform, "Arbre_Verger_" + p + "_" + t,
-                            tx, tz, worldSizeX, worldSizeZ, trunk, leaves);
-                    }
-                }
-                Debug.Log("FOB RIVIERA: " + name + " agricultural belt placed with " + createdForSettlement +
-                    " terrain-validated flat parcels.");
-                
-                // Artisan activity is placed on a separate searched inland site.
-                Vector2 activityDesired = new Vector2(cx, cz) + new Vector2(1f, -0.35f).normalized * (targetRadius + 2500f);
-                bool activityCreated = false;
-                for (int ring = 0; ring < 6 && !activityCreated; ring++)
-                for (int angle = 0; angle < 12 && !activityCreated; angle++)
-                {
-                    float radians = angle * Mathf.PI / 6f;
-                    Vector2 point = activityDesired + new Vector2(Mathf.Cos(radians), Mathf.Sin(radians)) * (ring * 900f);
-                    if (point.x < 500f || point.x > worldSizeX - 500f || point.y < 500f || point.y > worldSizeZ - 500f) continue;
-                    float h = EvaluateElevation(point.x, point.y, worldSizeX, worldSizeZ);
-                    float coastZ = EvaluateCoastLine(point.x, point.y, worldSizeX, worldSizeZ) * worldSizeZ;
-                    if (h < 18f || h > 500f || point.y < coastZ + 2500f) continue;
-                    float ground = GetTerrainSurfaceY(worldRoot, point.x, point.y, h);
-                    CreateValcedreBox(area.transform, "Zone_Artisanale_Ateliers",
-                        new Vector3(point.x, ground + 0.4f, point.y),
-                        new Vector3(village ? 520f : 1000f, 0.8f, village ? 400f : 720f), yard);
-                    CreateValcedreBox(area.transform, "Atelier_Entrepot",
-                        new Vector3(point.x, ground + 12f, point.y),
-                        new Vector3(village ? 95f : 180f, 24f, village ? 75f : 140f), workshop);
-                    activityCreated = true;
+                    used.Add(site);
+                    totalParcels++;
+                    CreateAgriculturalParcel(commune.transform, "Parcelle_" + (p + 1), site,
+                        parcelW, parcelD, fieldMaterials[(i + p) % fieldMaterials.Length],
+                        barn, roof, trunk, canopy, worldRoot, worldSizeX, worldSizeZ, mountainVillage);
                 }
             }
-            Debug.Log("FOB RIVIERA: agricultural parcels repositioned by terrain search around all seven settlements; fields are spread across separate inland flat sites.");
+
+            // Regional farming belts are also positioned by terrain search, not by
+            // fixed guessed coordinates. They fill the countryside between communes.
+            GameObject regional = new GameObject("GRANDES_PLAINES_AGRICOLES_REGIONALES");
+            regional.transform.SetParent(root.transform, false);
+            for (int region = 0; region < 6; region++)
+            {
+                float targetX = worldSizeX * (0.10f + region * 0.16f);
+                float targetZ = worldSizeZ * (0.30f + (region % 2) * 0.13f);
+                Vector2 site = FindAgriculturalSite(new Vector2(targetX, targetZ), 1150f, 900f,
+                    worldSizeX, worldSizeZ, false, new System.Collections.Generic.List<Vector2>(), 9000f, 24000f);
+                if (site == Vector2.zero) continue;
+
+                GameObject belt = new GameObject("Plaine_Agricole_Regionale_" + (region + 1));
+                belt.transform.SetParent(regional.transform, false);
+                for (int row = 0; row < 2; row++)
+                for (int col = 0; col < 3; col++)
+                {
+                    Vector2 parcel = site + new Vector2((col - 1) * 1450f, (row - 0.5f) * 1250f);
+                    if (!IsAgriculturalFootprintValid(parcel, 1050f, 820f, worldSizeX, worldSizeZ, false)) continue;
+                    CreateAgriculturalParcel(belt.transform, "Grande_Parcelle_" + row + "_" + col,
+                        parcel, 1050f, 820f, fieldMaterials[(region + row + col) % fieldMaterials.Length],
+                        barn, roof, trunk, canopy, worldRoot, worldSizeX, worldSizeZ, false, false);
+                    totalParcels++;
+                }
+            }
+
+            Debug.Log("FOB RIVIERA: agricultural system rebuilt from scratch; " + totalParcels +
+                " terrain-validated parcels generated around communes and in regional plains.");
+        }
+
+        private static Vector2 FindAgriculturalSite(Vector2 desired, float width, float depth,
+            float worldSizeX, float worldSizeZ, bool foothills,
+            System.Collections.Generic.List<Vector2> used, float separation, float searchRadius)
+        {
+            Vector2 best = Vector2.zero;
+            float bestScore = float.MaxValue;
+            // Search concentric rings in all directions around the intended inland region.
+            for (float radius = 0f; radius <= searchRadius; radius += 1100f)
+            for (int angle = 0; angle < 24; angle++)
+            {
+                float radians = angle * Mathf.PI / 12f;
+                Vector2 candidate = desired + new Vector2(Mathf.Cos(radians), Mathf.Sin(radians)) * radius;
+                if (!IsAgriculturalFootprintValid(candidate, width, depth, worldSizeX, worldSizeZ, foothills)) continue;
+
+                bool separated = true;
+                foreach (Vector2 previous in used)
+                    if (Vector2.Distance(candidate, previous) < separation) { separated = false; break; }
+                if (!separated) continue;
+
+                float height = EvaluateElevation(candidate.x, candidate.y, worldSizeX, worldSizeZ);
+                float score = radius + Mathf.Abs(height - (foothills ? 180f : 85f)) * 5f;
+                if (score < bestScore) { bestScore = score; best = candidate; }
+            }
+            return best;
+        }
+
+        private static bool IsAgriculturalFootprintValid(Vector2 centre, float width, float depth,
+            float worldSizeX, float worldSizeZ, bool foothills)
+        {
+            float halfW = width * 0.5f, halfD = depth * 0.5f;
+            Vector2[] samples = {
+                centre, centre + new Vector2(-halfW, -halfD), centre + new Vector2(-halfW, halfD),
+                centre + new Vector2(halfW, -halfD), centre + new Vector2(halfW, halfD),
+                centre + new Vector2(-halfW, 0f), centre + new Vector2(halfW, 0f),
+                centre + new Vector2(0f, -halfD), centre + new Vector2(0f, halfD)
+            };
+            float low = float.MaxValue, high = float.MinValue;
+            foreach (Vector2 point in samples)
+            {
+                if (point.x < 1500f || point.x > worldSizeX - 1500f ||
+                    point.y < 1500f || point.y > worldSizeZ - 1500f) return false;
+                float elevation = EvaluateElevation(point.x, point.y, worldSizeX, worldSizeZ);
+                float coast = EvaluateCoastLine(point.x, point.y, worldSizeX, worldSizeZ) * worldSizeZ;
+                if (elevation < 15f || elevation > (foothills ? 460f : 390f)) return false;
+                if (!foothills && point.y < coast + 6500f) return false;
+                low = Mathf.Min(low, elevation);
+                high = Mathf.Max(high, elevation);
+            }
+            return high - low <= (foothills ? 48f : 28f);
+        }
+
+        private static void CreateAgriculturalParcel(Transform parent, string label, Vector2 centre,
+            float width, float depth, Material field, Material barn, Material roof,
+            Material trunk, Material canopy, Transform worldRoot, float worldSizeX, float worldSizeZ,
+            bool mountainVillage, bool addFarmstead = true)
+        {
+            float height = EvaluateElevation(centre.x, centre.y, worldSizeX, worldSizeZ);
+            float ground = GetTerrainSurfaceY(worldRoot, centre.x, centre.y, height);
+            CreateValcedreBox(parent, label, new Vector3(centre.x, ground + 0.3f, centre.y),
+                new Vector3(width, 0.6f, depth), field);
+
+            // Orchard rows stay inside the parcel footprint.
+            for (int tree = 0; tree < 4; tree++)
+            {
+                float tx = centre.x - width * 0.32f + tree * width * 0.21f;
+                float tz = centre.y + depth * 0.30f;
+                if (EvaluateElevation(tx, tz, worldSizeX, worldSizeZ) >= 15f)
+                    CreateBlockoutTree(parent, "Arbre_" + label + "_" + tree,
+                        tx, tz, worldSizeX, worldSizeZ, trunk, canopy);
+            }
+
+            if (!addFarmstead) return;
+            Vector2 farm = centre + new Vector2(width * 0.28f, -depth * 0.22f);
+            float farmHeight = EvaluateElevation(farm.x, farm.y, worldSizeX, worldSizeZ);
+            float farmGround = GetTerrainSurfaceY(worldRoot, farm.x, farm.y, farmHeight);
+            CreateValcedreBox(parent, (mountainVillage ? "Bergerie_" : "Ferme_") + label,
+                new Vector3(farm.x, farmGround + 12f, farm.y), new Vector3(150f, 24f, 115f), barn);
+            CreateValcedreBox(parent, "Toit_" + label,
+                new Vector3(farm.x, farmGround + 25f, farm.y), new Vector3(165f, 3f, 130f), roof);
         }
 
 
@@ -1661,139 +1628,9 @@ namespace FOBRiviera.EditorTools
 
         private static void CreateRegionalAgriculturalBelts(Transform worldRoot, float worldSizeX, float worldSizeZ)
         {
-            Material fieldA = CreateBlockoutMaterial("FOB_Agriculture_Field_Gold", new Color(0.43f, 0.37f, 0.19f));
-            Material fieldB = CreateBlockoutMaterial("FOB_Agriculture_Field_Olive", new Color(0.30f, 0.34f, 0.17f));
-            Material vineyard = CreateBlockoutMaterial("FOB_Agriculture_Vineyard", new Color(0.24f, 0.31f, 0.15f));
-            Material orchard = CreateBlockoutMaterial("FOB_Agriculture_Orchard", new Color(0.20f, 0.29f, 0.13f));
-            Material farmStone = CreateBlockoutMaterial("FOB_Agriculture_Farm_Stone", new Color(0.69f, 0.59f, 0.43f));
-            Material roof = CreateBlockoutMaterial("FOB_Agriculture_Farm_Roof", new Color(0.43f, 0.17f, 0.11f));
-            Material trunk = CreateBlockoutMaterial("FOB_Agriculture_Tree_Trunk", new Color(0.25f, 0.16f, 0.08f));
-            Material canopy = CreateBlockoutMaterial("FOB_Agriculture_Tree_Canopy", new Color(0.19f, 0.32f, 0.13f));
-
-            GameObject root = new GameObject("Grandes_Ceintures_Agricoles_Regionales");
-            root.transform.SetParent(worldRoot, false);
-            // Find agricultural basins from the actual generated relief instead of
-            // hard-coded coordinates. Keep them inland, on relatively flat terrain,
-            // away from settlement footprints and separated from one another.
-            string[] settlementNames = { "VILLE_Cap-Roselin", "VILLE_Baie-des-Pins",
-                "VILLE_Port-Azur", "VILLE_Saint-Lys-des-Mers", "VILLAGE_Valcedre",
-                "VILLAGE_Vieux-Cedre", "VILLAGE_Mont-Roc" };
-            System.Collections.Generic.List<Vector2> settlementPoints = new System.Collections.Generic.List<Vector2>();
-            foreach (string settlementName in settlementNames)
-            {
-                Transform settlement = worldRoot.Find(settlementName + "_Blockout");
-                if (settlement != null)
-                    settlementPoints.Add(new Vector2(settlement.position.x, settlement.position.z));
-            }
-
-            Vector2[] centres = new Vector2[8];
-            bool[] assigned = new bool[8];
-            for (int region = 0; region < centres.Length; region++)
-            {
-                float targetX = worldSizeX * (0.10f + region * 0.112f);
-                float bestScore = float.MaxValue;
-                Vector2 best = Vector2.zero;
-                for (float x = worldSizeX * 0.07f; x <= worldSizeX * 0.93f; x += 2500f)
-                for (float z = worldSizeZ * 0.24f; z <= worldSizeZ * 0.61f; z += 2500f)
-                {
-                    float coast = EvaluateCoastLine(x, z, worldSizeX, worldSizeZ) * worldSizeZ;
-                    if (z < coast + worldSizeZ * 0.035f) continue;
-                    float h = EvaluateElevation(x, z, worldSizeX, worldSizeZ);
-                    if (h < 18f || h > 520f) continue;
-                    float slope = 0f;
-                    slope += Mathf.Abs(EvaluateElevation(x + 900f, z, worldSizeX, worldSizeZ) - h);
-                    slope += Mathf.Abs(EvaluateElevation(x - 900f, z, worldSizeX, worldSizeZ) - h);
-                    slope += Mathf.Abs(EvaluateElevation(x, z + 900f, worldSizeX, worldSizeZ) - h);
-                    slope += Mathf.Abs(EvaluateElevation(x, z - 900f, worldSizeX, worldSizeZ) - h);
-                    if (slope > 180f) continue;
-
-                    float settlementDistance = float.MaxValue;
-                    foreach (Vector2 city in settlementPoints)
-                        settlementDistance = Mathf.Min(settlementDistance, Vector2.Distance(new Vector2(x, z), city));
-                    if (settlementDistance < 8500f) continue;
-
-                    float previousDistance = float.MaxValue;
-                    for (int p = 0; p < region; p++)
-                        if (assigned[p]) previousDistance = Mathf.Min(previousDistance, Vector2.Distance(new Vector2(x, z), centres[p]));
-                    if (previousDistance < 10500f) continue;
-
-                    float score = Mathf.Abs(x - targetX) * 0.55f + slope * 22f + Mathf.Abs(h - 90f) * 5f;
-                    if (score < bestScore)
-                    {
-                        bestScore = score;
-                        best = new Vector2(x, z);
-                    }
-                }
-                if (bestScore < float.MaxValue)
-                {
-                    centres[region] = best;
-                    assigned[region] = true;
-                }
-            }
-
-            string[] labels = { "Plaine_Ouest", "Vallee_des_Vergers", "Plateau_des_Vignes",
-                "Bassin_Olivier", "Plaine_Est", "Terres_de_l_Est", "Coteaux_Centraux", "Vallee_Orientale" };
-
-            int created = 0;
-            for (int a = 0; a < centres.Length; a++)
-            {
-                if (!assigned[a]) continue;
-                Vector2 c = centres[a];
-                float elevation = EvaluateElevation(c.x, c.y, worldSizeX, worldSizeZ);
-                if (elevation < 18f || c.x < 1800f || c.x > worldSizeX - 1800f ||
-                    c.y < 1800f || c.y > worldSizeZ - 1800f) continue;
-
-                GameObject basin = new GameObject("Zone_Agricole_" + labels[a]);
-                basin.transform.SetParent(root.transform, false);
-                float rotation = (a % 2 == 0 ? -1f : 1f) * (8f + (a % 3) * 5f);
-                for (int row = 0; row < 3; row++)
-                for (int col = 0; col < 4; col++)
-                {
-                    float localX = (col - 1.5f) * 1250f;
-                    float localZ = (row - 1f) * 1050f;
-                    float radians = rotation * Mathf.Deg2Rad;
-                    float x = c.x + localX * Mathf.Cos(radians) - localZ * Mathf.Sin(radians);
-                    float z = c.y + localX * Mathf.Sin(radians) + localZ * Mathf.Cos(radians);
-                    float h = EvaluateElevation(x, z, worldSizeX, worldSizeZ);
-                    if (h < 12f || x < 300f || x > worldSizeX - 300f ||
-                        z < 300f || z > worldSizeZ - 300f) continue;
-
-                    float ground = GetTerrainSurfaceY(worldRoot, x, z, h);
-                    Material parcelMat = a % 3 == 0 ? fieldA : (a % 3 == 1 ? fieldB : vineyard);
-                    CreateValcedreBox(basin.transform, "Grande_Parcelle_" + row + "_" + col,
-                        new Vector3(x, ground + 0.35f, z), new Vector3(1120f, 0.7f, 900f), parcelMat);
-                    created++;
-
-                    // Rows of trees mark orchards and olive groves on selected parcels.
-                    if ((a + row + col) % 3 == 0)
-                    {
-                        for (int tree = 0; tree < 4; tree++)
-                        {
-                            float tx = x - 360f + tree * 240f;
-                            float tz = z + 350f;
-                            if (EvaluateElevation(tx, tz, worldSizeX, worldSizeZ) < 10f) continue;
-                            CreateBlockoutTree(basin.transform, "Olivier_" + row + "_" + col + "_" + tree,
-                                tx, tz, worldSizeX, worldSizeZ, trunk, canopy);
-                        }
-                    }
-                }
-
-                Vector2 farmPoint = c + new Vector2(300f, -250f);
-                float farmElevation = EvaluateElevation(farmPoint.x, farmPoint.y, worldSizeX, worldSizeZ);
-                if (farmElevation >= 12f)
-                {
-                    float farmY = GetTerrainSurfaceY(worldRoot, farmPoint.x, farmPoint.y, farmElevation);
-                    CreateValcedreBox(basin.transform, "Bastide_Agricole",
-                        new Vector3(farmPoint.x, farmY + 15f, farmPoint.y),
-                        new Vector3(190f, 30f, 145f), farmStone);
-                    CreateValcedreBox(basin.transform, "Toit_Bastide",
-                        new Vector3(farmPoint.x, farmY + 32f, farmPoint.y),
-                        new Vector3(205f, 4f, 160f), roof);
-                }
-            }
-
-            Debug.Log("FOB RIVIERA: " + created +
-                " large agricultural parcels generated across regional inland farming belts, with vineyards, olive groves and farmsteads.");
+            // Legacy second agricultural generator intentionally disabled.
+            // All agricultural parcels are now created once by CreateRuralAndActivityZones,
+            // preventing overlapping/duplicate belts and stale placements.
         }
 
     }
