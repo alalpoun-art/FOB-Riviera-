@@ -130,6 +130,7 @@ namespace FOBRiviera.EditorTools
                 CreateSettlementAccessRoads(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 CreateSettlementPeripheralLandmarks(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 CreateRuralAndActivityZones(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
+                CreateRegionalAgriculturalBelts(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 CreateRegionalRoadNetwork(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 AssetDatabase.SaveAssets();
                 Selection.activeGameObject = worldRoot;
@@ -1519,6 +1520,96 @@ namespace FOBRiviera.EditorTools
 
             Debug.Log("FOB RIVIERA: regional road network generated with " + links +
                 " land-safe inter-commune links out of " + (points.Count - 1) + " required.");
+        }
+
+
+        private static void CreateRegionalAgriculturalBelts(Transform worldRoot, float worldSizeX, float worldSizeZ)
+        {
+            Material fieldA = CreateBlockoutMaterial("FOB_Agriculture_Field_Gold", new Color(0.43f, 0.37f, 0.19f));
+            Material fieldB = CreateBlockoutMaterial("FOB_Agriculture_Field_Olive", new Color(0.30f, 0.34f, 0.17f));
+            Material vineyard = CreateBlockoutMaterial("FOB_Agriculture_Vineyard", new Color(0.24f, 0.31f, 0.15f));
+            Material orchard = CreateBlockoutMaterial("FOB_Agriculture_Orchard", new Color(0.20f, 0.29f, 0.13f));
+            Material farmStone = CreateBlockoutMaterial("FOB_Agriculture_Farm_Stone", new Color(0.69f, 0.59f, 0.43f));
+            Material roof = CreateBlockoutMaterial("FOB_Agriculture_Farm_Roof", new Color(0.43f, 0.17f, 0.11f));
+            Material trunk = CreateBlockoutMaterial("FOB_Agriculture_Tree_Trunk", new Color(0.25f, 0.16f, 0.08f));
+            Material canopy = CreateBlockoutMaterial("FOB_Agriculture_Tree_Canopy", new Color(0.19f, 0.32f, 0.13f));
+
+            GameObject root = new GameObject("Grandes_Ceintures_Agricoles_Regionales");
+            root.transform.SetParent(worldRoot, false);
+            // Broad agricultural basins distributed through the inland region,
+            // not just small plots immediately beside town centres.
+            Vector2[] centres = {
+                new Vector2(worldSizeX * 0.16f, worldSizeZ * 0.34f),
+                new Vector2(worldSizeX * 0.31f, worldSizeZ * 0.43f),
+                new Vector2(worldSizeX * 0.46f, worldSizeZ * 0.35f),
+                new Vector2(worldSizeX * 0.60f, worldSizeZ * 0.44f),
+                new Vector2(worldSizeX * 0.75f, worldSizeZ * 0.36f),
+                new Vector2(worldSizeX * 0.88f, worldSizeZ * 0.48f),
+                new Vector2(worldSizeX * 0.39f, worldSizeZ * 0.55f),
+                new Vector2(worldSizeX * 0.67f, worldSizeZ * 0.57f)
+            };
+            string[] labels = { "Plaine_Ouest", "Vallee_des_Vergers", "Plateau_des_Vignes",
+                "Bassin_Olivier", "Plaine_Est", "Terres_de_l_Est", "Coteaux_Centraux", "Vallee_Orientale" };
+
+            int created = 0;
+            for (int a = 0; a < centres.Length; a++)
+            {
+                Vector2 c = centres[a];
+                float elevation = EvaluateElevation(c.x, c.y, worldSizeX, worldSizeZ);
+                if (elevation < 18f || c.x < 1800f || c.x > worldSizeX - 1800f ||
+                    c.y < 1800f || c.y > worldSizeZ - 1800f) continue;
+
+                GameObject basin = new GameObject("Zone_Agricole_" + labels[a]);
+                basin.transform.SetParent(root.transform, false);
+                float rotation = (a % 2 == 0 ? -1f : 1f) * (8f + (a % 3) * 5f);
+                for (int row = 0; row < 3; row++)
+                for (int col = 0; col < 4; col++)
+                {
+                    float localX = (col - 1.5f) * 1250f;
+                    float localZ = (row - 1f) * 1050f;
+                    float radians = rotation * Mathf.Deg2Rad;
+                    float x = c.x + localX * Mathf.Cos(radians) - localZ * Mathf.Sin(radians);
+                    float z = c.y + localX * Mathf.Sin(radians) + localZ * Mathf.Cos(radians);
+                    float h = EvaluateElevation(x, z, worldSizeX, worldSizeZ);
+                    if (h < 12f || x < 300f || x > worldSizeX - 300f ||
+                        z < 300f || z > worldSizeZ - 300f) continue;
+
+                    float ground = GetTerrainSurfaceY(worldRoot, x, z, h);
+                    Material parcelMat = a % 3 == 0 ? fieldA : (a % 3 == 1 ? fieldB : vineyard);
+                    CreateValcedreBox(basin.transform, "Grande_Parcelle_" + row + "_" + col,
+                        new Vector3(x, ground + 0.35f, z), new Vector3(1120f, 0.7f, 900f), parcelMat);
+                    created++;
+
+                    // Rows of trees mark orchards and olive groves on selected parcels.
+                    if ((a + row + col) % 3 == 0)
+                    {
+                        for (int tree = 0; tree < 4; tree++)
+                        {
+                            float tx = x - 360f + tree * 240f;
+                            float tz = z + 350f;
+                            if (EvaluateElevation(tx, tz, worldSizeX, worldSizeZ) < 10f) continue;
+                            CreateBlockoutTree(basin.transform, "Olivier_" + row + "_" + col + "_" + tree,
+                                tx, tz, worldSizeX, worldSizeZ, trunk, canopy);
+                        }
+                    }
+                }
+
+                Vector2 farmPoint = c + new Vector2(300f, -250f);
+                float farmElevation = EvaluateElevation(farmPoint.x, farmPoint.y, worldSizeX, worldSizeZ);
+                if (farmElevation >= 12f)
+                {
+                    float farmY = GetTerrainSurfaceY(worldRoot, farmPoint.x, farmPoint.y, farmElevation);
+                    CreateValcedreBox(basin.transform, "Bastide_Agricole",
+                        new Vector3(farmPoint.x, farmY + 15f, farmPoint.y),
+                        new Vector3(190f, 30f, 145f), farmStone);
+                    CreateValcedreBox(basin.transform, "Toit_Bastide",
+                        new Vector3(farmPoint.x, farmY + 32f, farmPoint.y),
+                        new Vector3(205f, 4f, 160f), roof);
+                }
+            }
+
+            Debug.Log("FOB RIVIERA: " + created +
+                " large agricultural parcels generated across regional inland farming belts, with vineyards, olive groves and farmsteads.");
         }
 
     }
