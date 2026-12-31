@@ -500,8 +500,8 @@ namespace FOBRiviera.EditorTools
                 GameObject building = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 building.name = "Building_" + (++buildingIndex).ToString("000");
                 building.transform.SetParent(districtRoots[districtIndex], false);
-                float ground = EvaluateElevation(x, z, worldSizeX, worldSizeZ);
-                building.transform.position = new Vector3(x, ground + height * 0.5f + 1.5f, z);
+                float ground = GetTerrainSurfaceY(worldParent, x, z, EvaluateElevation(x, z, worldSizeX, worldSizeZ));
+                building.transform.position = new Vector3(x, ground + height * 0.5f + 3f, z);
                 building.transform.localScale = new Vector3(width, height, depth);
                 building.GetComponent<Renderer>().sharedMaterial = buildingMats[(row + col) % buildingMats.Length];
 
@@ -554,7 +554,7 @@ namespace FOBRiviera.EditorTools
             GameObject centralSquare = GameObject.CreatePrimitive(PrimitiveType.Cube);
             centralSquare.name = "Place_Centrale_Blockout";
             centralSquare.transform.SetParent(city.transform, false);
-            float squareGround = EvaluateElevation(centerX, centerZ, worldSizeX, worldSizeZ);
+            float squareGround = GetTerrainSurfaceY(worldParent, centerX, centerZ, EvaluateElevation(centerX, centerZ, worldSizeX, worldSizeZ));
             centralSquare.transform.position = new Vector3(centerX, squareGround + 1f, centerZ);
             centralSquare.transform.localScale = new Vector3(260f, 1f, 220f);
             centralSquare.GetComponent<Renderer>().sharedMaterial = plazaMat;
@@ -570,12 +570,35 @@ namespace FOBRiviera.EditorTools
             GameObject road = GameObject.CreatePrimitive(PrimitiveType.Cube);
             road.name = roadName;
             road.transform.SetParent(parent, false);
-            float ground = EvaluateElevation(center.x, center.z, worldSizeX, worldSizeZ);
-            road.transform.position = new Vector3(center.x, ground + 0.6f, center.z);
+            float ground = GetTerrainSurfaceY(parent.root, center.x, center.z, EvaluateElevation(center.x, center.z, worldSizeX, worldSizeZ));
+            road.transform.position = new Vector3(center.x, ground + 1.5f, center.z);
             road.transform.localScale = scale;
             road.GetComponent<Renderer>().sharedMaterial = material;
             Collider collider = road.GetComponent<Collider>();
             if (collider != null) Object.DestroyImmediate(collider);
+        }
+
+
+        private static float GetTerrainSurfaceY(Transform worldRoot, float x, float z, float fallbackElevation)
+        {
+            // Sample the actual generated TerrainData instead of relying only on the
+            // procedural elevation function; this prevents buildings being buried by
+            // heightmap interpolation or terrain tile boundary differences.
+            Terrain[] terrains = worldRoot.GetComponentsInChildren<Terrain>();
+            Vector3 sample = new Vector3(x, 0f, z);
+            foreach (Terrain terrain in terrains)
+            {
+                if (terrain == null || terrain.terrainData == null) continue;
+                Bounds bounds = terrain.terrainData.bounds;
+                Vector3 origin = terrain.transform.position;
+                float minX = origin.x;
+                float maxX = origin.x + terrain.terrainData.size.x;
+                float minZ = origin.z;
+                float maxZ = origin.z + terrain.terrainData.size.z;
+                if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
+                return terrain.SampleHeight(sample) + origin.y;
+            }
+            return fallbackElevation;
         }
 
         private static Material CreateBlockoutMaterial(string materialName, Color color)
