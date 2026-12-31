@@ -294,11 +294,16 @@ namespace FOBRiviera.EditorTools
             float nx = x / worldX;
             float coastBroad = FractalNoise(x + 8300f, z - 12600f, 0.000045f, 4, 2.0f, 0.52f) - 0.5f;
             float coastDetail = FractalNoise(x - 21400f, z + 9700f, 0.00016f, 3, 2.1f, 0.5f) - 0.5f;
-            return 0.145f
+            float naturalCoast = 0.145f
                 + 0.030f * Mathf.Sin(nx * 9.0f)
                 + 0.018f * Mathf.Sin(nx * 22f + 1.1f)
                 + coastBroad * 0.085f
                 + coastDetail * 0.022f;
+
+            // Broad land extension around Belle-Rive: shift the shoreline
+            // seaward locally so the full urban footprint has continuous land.
+            float belleRiveExtension = Mathf.Exp(-Mathf.Pow((nx - 0.24f) / 0.052f, 2f));
+            return naturalCoast - 0.040f * belleRiveExtension;
         }
 
         private static TerrainLayer CreateSurfaceLayer(string layerName, Color darkColor, Color lightColor, float tileSize)
