@@ -215,8 +215,17 @@ namespace FOBRiviera.EditorTools
 
             // Coastal foothills rise gradually inland; the two mountain belts
             // are narrower so they read as ranges rather than rolling waves.
-            float coastLine = 0.145f + 0.035f * Mathf.Sin(nx * 10.5f) + 0.022f * Mathf.Sin(nx * 24f + 1.1f);
-            float inland = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(coastLine - 0.012f, coastLine + 0.10f, nz));
+            // A varied Mediterranean shoreline: broad bays and headlands plus
+            // smaller irregular coves. The noise is deterministic, so all tiles
+            // share the exact same coastline at their borders.
+            float coastBroad = FractalNoise(x + 8300f, z - 12600f, 0.000045f, 4, 2.0f, 0.52f) - 0.5f;
+            float coastDetail = FractalNoise(x - 21400f, z + 9700f, 0.00016f, 3, 2.1f, 0.5f) - 0.5f;
+            float coastLine = 0.145f
+                + 0.030f * Mathf.Sin(nx * 9.0f)
+                + 0.018f * Mathf.Sin(nx * 22f + 1.1f)
+                + coastBroad * 0.085f
+                + coastDetail * 0.022f;
+            float inland = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(coastLine - 0.014f, coastLine + 0.105f, nz));
 
             float broad = FractalNoise(x + 12000f, z - 8000f, 0.000035f, 5, 2.0f, 0.52f);
             float hills = FractalNoise(x, z, 0.00011f, 5, 2.05f, 0.5f);
@@ -314,8 +323,10 @@ namespace FOBRiviera.EditorTools
                     float worldZ = tileOriginZ + v * tileSizeZ;
                     float slope = data.GetSteepness(u, v);
 
-                    float coastalSand = Mathf.Clamp01((0.20f - worldZ / 150000f) * 7f) *
-                        Mathf.Clamp01((35f - elevation) / 35f) * (1f - Mathf.Clamp01(slope / 22f));
+                    // Sand is concentrated on low, gently sloping ground close to sea level,
+                    // rather than being painted as a broad strip across the whole southern edge.
+                    float coastalSand = Mathf.Clamp01(1f - Mathf.Abs(elevation - 12f) / 38f) *
+                        (1f - Mathf.Clamp01(slope / 20f));
                     float exposedRock = Mathf.Clamp01((slope - 17f) / 28f) * 0.82f;
                     exposedRock = Mathf.Max(exposedRock, Mathf.Clamp01((elevation - 850f) / 900f) * 0.72f);
                     float grass = Mathf.Max(0.02f, 1f - coastalSand - exposedRock);
