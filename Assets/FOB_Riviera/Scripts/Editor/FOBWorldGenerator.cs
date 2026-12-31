@@ -42,7 +42,7 @@ namespace FOBRiviera.EditorTools
             int countZ = Mathf.Max(1, config.sectorsZ);
             float tileX = config.worldSizeX / countX;
             float tileZ = config.worldSizeZ / countZ;
-            const int resolution = 257;
+            const int resolution = 513;
             const float terrainBase = -150f;
             const float terrainHeight = 2450f;
 
