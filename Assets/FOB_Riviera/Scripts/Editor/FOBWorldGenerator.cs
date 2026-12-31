@@ -463,29 +463,52 @@ namespace FOBRiviera.EditorTools
                     roadMat, worldSizeX, worldSizeZ);
             }
 
-            GameObject districts = new GameObject("Districts_and_Building_Masses");
+            GameObject districts = new GameObject("Districts");
             districts.transform.SetParent(city.transform, false);
+            string[] districtNames = { "Centre_Historique", "Quartier_Commercial", "Quartier_Residentiel", "Quartier_Peripherique" };
+            Transform[] districtRoots = new Transform[districtNames.Length];
+            for (int d = 0; d < districtNames.Length; d++)
+            {
+                GameObject district = new GameObject(districtNames[d]);
+                district.transform.SetParent(districts.transform, false);
+                districtRoots[d] = district.transform;
+            }
+
             int buildingIndex = 0;
             for (int row = 0; row < 7; row++)
             for (int col = 0; col < 8; col++)
             {
-                float x = centerX - cityWidth * 0.5f + 390f + col * 740f;
-                float z = centerZ - cityDepth * 0.5f + 360f + row * 650f;
-                float width = 250f + ((row * 17 + col * 29) % 4) * 55f;
-                float depth = 210f + ((row * 11 + col * 13) % 4) * 48f;
+                float jitterX = Mathf.Sin((row + 1) * (col + 2) * 1.7f) * 75f;
+                float jitterZ = Mathf.Cos((row + 3) * (col + 1) * 1.3f) * 65f;
+                float x = centerX - cityWidth * 0.5f + 390f + col * 740f + jitterX;
+                float z = centerZ - cityDepth * 0.5f + 360f + row * 650f + jitterZ;
+                int districtIndex = row <= 1 ? 0 : (row == 2 ? 1 : (row <= 4 ? 2 : 3));
+                float width = (districtIndex == 0 ? 190f : 250f) + ((row * 17 + col * 29) % 4) * 55f;
+                float depth = (districtIndex == 0 ? 175f : 210f) + ((row * 11 + col * 13) % 4) * 48f;
                 float height = 18f + ((row * 31 + col * 19) % 7) * 11f;
-                if (row >= 5) height *= 0.72f;
-                if (row <= 1) height *= 1.18f;
+                if (districtIndex == 0) height *= 1.22f;
+                if (districtIndex == 3) height *= 0.68f;
 
                 GameObject building = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 building.name = "Building_Blockout_" + (++buildingIndex).ToString("000");
-                building.transform.SetParent(districts.transform, false);
+                building.transform.SetParent(districtRoots[districtIndex], false);
                 float ground = EvaluateElevation(x, z, worldSizeX, worldSizeZ);
                 building.transform.position = new Vector3(x, ground + height * 0.5f + 1.5f, z);
                 building.transform.localScale = new Vector3(width, height, depth);
                 building.GetComponent<Renderer>().sharedMaterial = buildingMats[(row + col) % buildingMats.Length];
                 Collider buildingCollider = building.GetComponent<Collider>();
                 if (buildingCollider != null) Object.DestroyImmediate(buildingCollider);
+            }
+
+            // Narrow secondary streets make the historic quarter denser than the outer districts.
+            GameObject lanes = new GameObject("Rues_Secondaires");
+            lanes.transform.SetParent(districtRoots[0], false);
+            for (int i = 0; i < 5; i++)
+            {
+                float x = centerX - 1750f + i * 720f;
+                CreateCityRoad(lanes.transform, "Rue_Historique_" + (i + 1),
+                    new Vector3(x, 0f, centerZ - 1650f), new Vector3(9f, 0.8f, 1450f),
+                    roadMat, worldSizeX, worldSizeZ);
             }
 
             GameObject centralSquare = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -498,7 +521,7 @@ namespace FOBRiviera.EditorTools
             Collider squareCollider = centralSquare.GetComponent<Collider>();
             if (squareCollider != null) Object.DestroyImmediate(squareCollider);
 
-            Debug.Log("FOB RIVIERA: Belle-Rive blockout created with a starter road grid and 56 placeholder building masses.");
+            Debug.Log("FOB RIVIERA: Belle-Rive district blockout created: historic centre, commercial quarter, residential quarter, outer district, secondary lanes and 56 placeholder buildings.");
         }
 
         private static void CreateCityRoad(Transform parent, string roadName, Vector3 center,
