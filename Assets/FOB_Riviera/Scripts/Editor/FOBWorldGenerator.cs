@@ -308,7 +308,7 @@ namespace FOBRiviera.EditorTools
             float westBelleRiveShoulder = Mathf.Exp(-Mathf.Pow((nx - 0.195f) / 0.022f, 2f));
             // The sea occupies the lower-Z side; lowering this threshold
             // expands land locally without changing the rest of the coastline.
-            return naturalCoast - 0.095f * belleRiveExtension - 0.045f * westBelleRiveShoulder;
+            return naturalCoast - 0.135f * belleRiveExtension - 0.065f * westBelleRiveShoulder;
         }
 
         private static TerrainLayer CreateSurfaceLayer(string layerName, Color darkColor, Color lightColor, float tileSize)
@@ -444,7 +444,7 @@ namespace FOBRiviera.EditorTools
             float centerX = worldSizeX * 0.24f;
             const float cityWidth = 6000f;
             const float cityDepth = 4800f;
-            const float inlandBuffer = 300f;
+            const float inlandBuffer = 450f;
             float maxShoreZ = 0f;
             const int samplesAcross = 25;
             const int samplesAlong = 600;
