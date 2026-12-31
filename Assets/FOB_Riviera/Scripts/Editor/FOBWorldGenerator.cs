@@ -620,23 +620,30 @@ namespace FOBRiviera.EditorTools
             // Regional city plan for the 150 x 150 km world.
             // X fixes each settlement's corridor; Z is calculated from the real generated coastline
             // and then shifted inland until the complete footprint is on land.
-            CreateSettlement(worldParent, "VILLE_Cap-Roselin", 0.075f, 5200f, 6200f, 4600f, 10, 8,
+            CreateSettlement(worldParent, "VILLE_Cap-Roselin", 0.075f, 5200f, 7500f, 5500f, 12, 10,
                 new[] { "Vieux_Port", "Centre_Historique", "Front_de_Mer", "Quartier_Commercial", "Residences_du_Littoral", "Quartier_des_Pins", "Zone_Artisanale", "Hauteurs_de_Cap-Roselin" }, worldSizeX, worldSizeZ);
-            CreateSettlement(worldParent, "VILLE_Baie-des-Pins", 0.425f, 5600f, 7200f, 5200f, 11, 9,
+            CreateSettlement(worldParent, "VILLE_Baie-des-Pins", 0.425f, 5600f, 8500f, 6500f, 13, 10,
                 new[] { "Centre_Ville", "Promenade_des_Pins", "Plages_et_Hotels", "Marina", "Quartier_Residentiel", "Commerces_et_Restaurants", "Parc_Littoral", "Zone_Artisanale", "Hameaux_des_Pins" }, worldSizeX, worldSizeZ);
-            CreateSettlement(worldParent, "VILLE_Port-Azur", 0.755f, 1800f, 8200f, 6200f, 12, 10,
+            CreateSettlement(worldParent, "VILLE_Port-Azur", 0.755f, 1800f, 10000f, 7500f, 15, 12,
                 new[] { "Vieux_Port", "Marina", "Centre_Ville", "Quartier_Administratif", "Zone_Commerciale", "Front_de_Mer", "Quartier_Residentiel_Nord", "Quartier_Residentiel_Sud", "Zone_Portuaire", "Zone_Logistique", "Colline_des_Villas", "Gare_et_Transports" }, worldSizeX, worldSizeZ);
-            CreateSettlement(worldParent, "VILLE_Saint-Lys-des-Mers", 0.915f, 2600f, 6800f, 5000f, 11, 8,
+            CreateSettlement(worldParent, "VILLE_Saint-Lys-des-Mers", 0.915f, 2600f, 8000f, 6000f, 13, 10,
                 new[] { "Centre_Historique", "Place_du_Marche", "Quartier_Marin", "Plages", "Hotels_et_Tourisme", "Quartier_Residentiel", "Parc_des_Mers", "Zone_Artisanale", "Gare_et_Entree_de_Ville" }, worldSizeX, worldSizeZ);
 
-            CreateSettlement(worldParent, "VILLAGE_Valcedre", 0.485f, 28000f, 4500f, 3800f, 9, 8,
+            CreateSettlement(worldParent, "VILLAGE_Valcedre", 0.485f, 28000f, 5200f, 4400f, 10, 9,
                 new[] { "Village_Ancien", "Place_de_la_Mairie", "Quartier_Agricole", "Maisons_de_Campagne", "Marche_et_Commerces", "Domaine_Oliviers" }, worldSizeX, worldSizeZ);
             CreateValcedreCivicCore(worldParent, worldSizeX, worldSizeZ);
-            CreateSettlement(worldParent, "VILLAGE_Vieux-Cedre", 0.615f, 19000f, 2600f, 2200f, 7, 5,
+            CreateSettlement(worldParent, "VILLAGE_Vieux-Cedre", 0.615f, 19000f, 3800f, 3200f, 9, 7,
                 new[] { "Vieux_Bourg", "Place_de_l_Eglise", "Quartier_Residentiel", "Vergers_et_Olivettes", "Ateliers_Artisans" }, worldSizeX, worldSizeZ);
-            CreateSettlement(worldParent, "VILLAGE_Mont-Roc", 0.825f, 85000f, 3200f, 2800f, 7, 6,
+            CreateSettlement(worldParent, "VILLAGE_Mont-Roc", 0.825f, 85000f, 4200f, 3600f, 9, 8,
                 new[] { "Bourg_de_Montagne", "Place_du_Village", "Hameau_des_Chalets", "Quartier_des_Gites", "Zone_Artisanale", "Route_des_Alpages" }, worldSizeX, worldSizeZ);
 
+
+            CreateSettlementCivicCore(worldParent, "VILLE_Cap-Roselin", worldSizeX, worldSizeZ, "Cap-Roselin");
+            CreateSettlementCivicCore(worldParent, "VILLE_Baie-des-Pins", worldSizeX, worldSizeZ, "Baie-des-Pins");
+            CreateSettlementCivicCore(worldParent, "VILLE_Port-Azur", worldSizeX, worldSizeZ, "Port-Azur");
+            CreateSettlementCivicCore(worldParent, "VILLE_Saint-Lys-des-Mers", worldSizeX, worldSizeZ, "Saint-Lys-des-Mers");
+            CreateSettlementCivicCore(worldParent, "VILLAGE_Vieux-Cedre", worldSizeX, worldSizeZ, "Vieux-Cèdre");
+            CreateSettlementCivicCore(worldParent, "VILLAGE_Mont-Roc", worldSizeX, worldSizeZ, "Mont-Roc");
             Debug.Log("FOB RIVIERA: regional city plan generated: 4 coastal towns and 3 inland villages, each with named districts.");
         }
 
@@ -1128,6 +1135,64 @@ namespace FOBRiviera.EditorTools
             item.GetComponent<Renderer>().sharedMaterial = material;
             Collider collider = item.GetComponent<Collider>();
             if (collider != null) Object.DestroyImmediate(collider);
+        }
+
+
+        private static void CreateSettlementCivicCore(Transform worldParent, string objectPrefix,
+            float worldSizeX, float worldSizeZ, string displayName)
+        {
+            Transform settlement = worldParent.Find(objectPrefix + "_Blockout");
+            if (settlement == null) return;
+            float centerX = settlement.position.x;
+            float centerZ = settlement.position.z;
+            float ground = GetTerrainSurfaceY(worldParent, centerX, centerZ,
+                EvaluateElevation(centerX, centerZ, worldSizeX, worldSizeZ));
+
+            Material plaster = CreateBlockoutMaterial("FOB_Civic_Warm_Plaster", new Color(0.82f, 0.75f, 0.63f));
+            Material stone = CreateBlockoutMaterial("FOB_Civic_Stone", new Color(0.62f, 0.59f, 0.52f));
+            Material roof = CreateBlockoutMaterial("FOB_Civic_Terracotta", new Color(0.42f, 0.16f, 0.10f));
+            Material paving = CreateBlockoutMaterial("FOB_Civic_Paving", new Color(0.47f, 0.43f, 0.36f));
+            Material green = CreateBlockoutMaterial("FOB_Civic_Green", new Color(0.20f, 0.34f, 0.17f));
+
+            GameObject core = new GameObject("Equipements_Centre_et_Espaces_Publics");
+            core.transform.SetParent(settlement, false);
+            float scale = objectPrefix.StartsWith("VILLE_") ? 1.0f : 0.72f;
+            CreateValcedreBox(core.transform, "Place_Centrale",
+                new Vector3(centerX, ground + 0.7f, centerZ),
+                new Vector3(430f * scale, 1.4f, 350f * scale), paving);
+            CreateValcedreBox(core.transform, "Mairie_ou_Maison_Communale",
+                new Vector3(centerX - 185f * scale, ground + 16f * scale, centerZ + 245f * scale),
+                new Vector3(145f * scale, 32f * scale, 105f * scale), plaster);
+            CreateValcedreBox(core.transform, "Toiture_Mairie",
+                new Vector3(centerX - 185f * scale, ground + 33f * scale, centerZ + 245f * scale),
+                new Vector3(158f * scale, 4f * scale, 118f * scale), roof);
+            CreateValcedreBox(core.transform, "Eglise_ou_Batiment_Patrimonial",
+                new Vector3(centerX + 185f * scale, ground + 19f * scale, centerZ + 245f * scale),
+                new Vector3(135f * scale, 38f * scale, 112f * scale), stone);
+            CreateValcedreBox(core.transform, "Clocher",
+                new Vector3(centerX + 185f * scale, ground + 57f * scale, centerZ + 245f * scale),
+                new Vector3(32f * scale, 42f * scale, 32f * scale), plaster);
+
+            GameObject market = new GameObject("Marche_et_Commerces_de_Proximite");
+            market.transform.SetParent(core.transform, false);
+            for (int i = 0; i < 6; i++)
+            {
+                float x = centerX - 310f * scale + i * 124f * scale;
+                CreateValcedreBox(market.transform, "Etal_ou_Boutique_" + (i + 1),
+                    new Vector3(x, ground + 6f * scale, centerZ - 235f * scale),
+                    new Vector3(86f * scale, 12f * scale, 62f * scale), plaster);
+                CreateValcedreBox(market.transform, "Auvent_" + (i + 1),
+                    new Vector3(x, ground + 13f * scale, centerZ - 235f * scale),
+                    new Vector3(96f * scale, 2f * scale, 72f * scale), roof);
+            }
+
+            CreateValcedreBox(core.transform, "Square_Arbore",
+                new Vector3(centerX + 410f * scale, ground + 0.5f, centerZ),
+                new Vector3(240f * scale, 1f, 280f * scale), green);
+            CreateValcedreBox(core.transform, "Maison_des_Associations",
+                new Vector3(centerX - 410f * scale, ground + 11f * scale, centerZ - 5f * scale),
+                new Vector3(120f * scale, 22f * scale, 90f * scale), plaster);
+            Debug.Log("FOB RIVIERA: civic centre and public facilities added for " + displayName + ".");
         }
 
     }
