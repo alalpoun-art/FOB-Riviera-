@@ -239,17 +239,39 @@ namespace FOBRiviera.EditorTools
                 beltA * (0.72f + ridgeNoise * 0.48f) +
                 beltB * (0.48f + ridgeNoise * 0.42f));
 
-            float foothills = inland * (45f + broad * 115f + hills * 230f);
-            float mountainBody = mountainMass * (760f + ridgeNoise * 850f);
-            float sharpPeaks = Mathf.Pow(mountainMass, 2.7f) * (260f + broad * 220f + ridgeLines * 520f);
-            float elevation = -55f + foothills + mountainBody + sharpPeaks + detail * 32f;
+            float foothills = inland * (35f + broad * 95f + hills * 185f);
+            float mountainBody = mountainMass * (700f + ridgeNoise * 760f);
+            float sharpPeaks = Mathf.Pow(mountainMass, 2.7f) * (220f + broad * 190f + ridgeLines * 470f);
 
-            // Carve broad valleys through the ranges, with smaller rugged cuts
-            // to break up the smooth procedural surfaces.
+            // Distinct regional landforms: a western massif, a central plateau,
+            // an eastern alpine shoulder and lower agricultural basins.
+            float westMassif = Mathf.Exp(-(
+                Mathf.Pow((nx - 0.17f) / 0.13f, 2f) +
+                Mathf.Pow((nz - 0.69f) / 0.19f, 2f)));
+            float centralPlateau = Mathf.Exp(-(
+                Mathf.Pow((nx - 0.49f) / 0.19f, 2f) +
+                Mathf.Pow((nz - 0.48f) / 0.12f, 2f)));
+            float eastMassif = Mathf.Exp(-(
+                Mathf.Pow((nx - 0.84f) / 0.12f, 2f) +
+                Mathf.Pow((nz - 0.78f) / 0.18f, 2f)));
+            float westernBasin = Mathf.Exp(-(
+                Mathf.Pow((nx - 0.34f) / 0.10f, 2f) +
+                Mathf.Pow((nz - 0.39f) / 0.10f, 2f)));
+            float easternBasin = Mathf.Exp(-(
+                Mathf.Pow((nx - 0.70f) / 0.09f, 2f) +
+                Mathf.Pow((nz - 0.55f) / 0.11f, 2f)));
+
+            float regionalRelief = westMassif * 360f + centralPlateau * 190f + eastMassif * 520f
+                - westernBasin * 115f - easternBasin * 145f;
+            float elevation = -65f + foothills + mountainBody + sharpPeaks + regionalRelief + detail * 38f;
+
+            // Carve broad winding valleys and lower passes between the massifs.
             float valleyA = Mathf.Exp(-Mathf.Pow((nx - (0.31f + 0.035f * Mathf.Sin(nz * 8f))) / 0.045f, 2f));
             float valleyB = Mathf.Exp(-Mathf.Pow((nx - (0.69f + 0.03f * Mathf.Sin(nz * 10f))) / 0.052f, 2f));
-            float valleyCut = (valleyA + valleyB) * inland * (150f + mountainMass * 360f);
-            float ruggedCuts = detail * mountainMass * 95f;
+            float crossValley = Mathf.Exp(-Mathf.Pow((nz - (0.48f + 0.035f * Mathf.Sin(nx * 12f))) / 0.045f, 2f));
+            float valleyCut = (valleyA + valleyB) * inland * (145f + mountainMass * 330f)
+                + crossValley * inland * 95f;
+            float ruggedCuts = detail * mountainMass * 88f;
             elevation -= valleyCut - ruggedCuts;
 
             if (nz < coastLine + 0.018f)
