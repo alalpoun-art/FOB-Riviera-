@@ -617,29 +617,37 @@ namespace FOBRiviera.EditorTools
 
         private static void CreateCoastalSettlements(Transform worldParent, float worldSizeX, float worldSizeZ)
         {
-            // Secondary towns and villages are placed from the generated coastline,
-            // not at arbitrary fixed Z coordinates. Each settlement is kept inland.
-            CreateSettlement(worldParent, "VILLE_Cap-Roselin", 0.075f, 5200f, 1900f, 1500f, 7, 5, worldSizeX, worldSizeZ);
-            CreateSettlement(worldParent, "VILLE_Baie-des-Pins", 0.425f, 5600f, 2100f, 1600f, 7, 5, worldSizeX, worldSizeZ);
-            CreateSettlement(worldParent, "VILLE_Port-Azur", 0.755f, 1800f, 2400f, 1800f, 8, 5, worldSizeX, worldSizeZ);
-            CreateSettlement(worldParent, "VILLE_Saint-Lys-des-Mers", 0.915f, 2600f, 1800f, 1400f, 6, 5, worldSizeX, worldSizeZ);
-            CreateSettlement(worldParent, "VILLAGE_Valcedre", 0.455f, 16500f, 1050f, 850f, 5, 4, worldSizeX, worldSizeZ);
-            CreateSettlement(worldParent, "VILLAGE_Vieux-Cedre", 0.615f, 19000f, 850f, 700f, 4, 4, worldSizeX, worldSizeZ);
-            CreateSettlement(worldParent, "VILLAGE_Mont-Roc", 0.825f, 85000f, 900f, 750f, 4, 4, worldSizeX, worldSizeZ);
-            Debug.Log("FOB RIVIERA: added 4 coastal towns and 3 inland villages, positioned from the generated shoreline.");
+            // Regional city plan for the 150 x 150 km world.
+            // X fixes each settlement's corridor; Z is calculated from the real generated coastline
+            // and then shifted inland until the complete footprint is on land.
+            CreateSettlement(worldParent, "VILLE_Cap-Roselin", 0.075f, 5200f, 6200f, 4600f, 10, 8,
+                new[] { "Vieux_Port", "Centre_Historique", "Front_de_Mer", "Quartier_Commercial", "Residences_du_Littoral", "Quartier_des_Pins", "Zone_Artisanale", "Hauteurs_de_Cap-Roselin" }, worldSizeX, worldSizeZ);
+            CreateSettlement(worldParent, "VILLE_Baie-des-Pins", 0.425f, 5600f, 7200f, 5200f, 11, 9,
+                new[] { "Centre_Ville", "Promenade_des_Pins", "Plages_et_Hotels", "Marina", "Quartier_Residentiel", "Commerces_et_Restaurants", "Parc_Littoral", "Zone_Artisanale", "Hameaux_des_Pins" }, worldSizeX, worldSizeZ);
+            CreateSettlement(worldParent, "VILLE_Port-Azur", 0.755f, 1800f, 8200f, 6200f, 12, 10,
+                new[] { "Vieux_Port", "Marina", "Centre_Ville", "Quartier_Administratif", "Zone_Commerciale", "Front_de_Mer", "Quartier_Residentiel_Nord", "Quartier_Residentiel_Sud", "Zone_Portuaire", "Zone_Logistique", "Colline_des_Villas", "Gare_et_Transports" }, worldSizeX, worldSizeZ);
+            CreateSettlement(worldParent, "VILLE_Saint-Lys-des-Mers", 0.915f, 2600f, 6800f, 5000f, 11, 8,
+                new[] { "Centre_Historique", "Place_du_Marche", "Quartier_Marin", "Plages", "Hotels_et_Tourisme", "Quartier_Residentiel", "Parc_des_Mers", "Zone_Artisanale", "Gare_et_Entree_de_Ville" }, worldSizeX, worldSizeZ);
+
+            CreateSettlement(worldParent, "VILLAGE_Valcedre", 0.455f, 16500f, 3000f, 2500f, 7, 6,
+                new[] { "Village_Ancien", "Place_de_la_Mairie", "Quartier_Agricole", "Maisons_de_Campagne", "Marche_et_Commerces", "Domaine_Oliviers" }, worldSizeX, worldSizeZ);
+            CreateSettlement(worldParent, "VILLAGE_Vieux-Cedre", 0.615f, 19000f, 2600f, 2200f, 7, 5,
+                new[] { "Vieux_Bourg", "Place_de_l_Eglise", "Quartier_Residentiel", "Vergers_et_Olivettes", "Ateliers_Artisans" }, worldSizeX, worldSizeZ);
+            CreateSettlement(worldParent, "VILLAGE_Mont-Roc", 0.825f, 85000f, 3200f, 2800f, 7, 6,
+                new[] { "Bourg_de_Montagne", "Place_du_Village", "Hameau_des_Chalets", "Quartier_des_Gites", "Zone_Artisanale", "Route_des_Alpages" }, worldSizeX, worldSizeZ);
+
+            Debug.Log("FOB RIVIERA: regional city plan generated: 4 coastal towns and 3 inland villages, each with named districts.");
         }
 
         private static void CreateSettlement(Transform worldParent, string settlementName, float normalizedX,
-            float inlandOffset, float width, float depth, int columns, int rows, float worldSizeX, float worldSizeZ)
+            float inlandOffset, float width, float depth, int columns, int rows, string[] districtNames,
+            float worldSizeX, float worldSizeZ)
         {
             float centerX = normalizedX * worldSizeX;
             float centerZ = FindSettlementSite(centerX, inlandOffset, width, depth, worldSizeX, worldSizeZ);
 
             GameObject settlement = new GameObject(settlementName + "_Blockout");
             settlement.transform.SetParent(worldParent, false);
-            // Give the settlement root its real world location so selecting it in
-            // the Hierarchy frames the town rather than the world origin. Child
-            // geometry is still assigned using explicit world positions below.
             settlement.transform.position = new Vector3(centerX,
                 EvaluateElevation(centerX, centerZ, worldSizeX, worldSizeZ), centerZ);
 
@@ -651,26 +659,34 @@ namespace FOBRiviera.EditorTools
                 CreateBlockoutMaterial("FOB_Secondary_Building_Ochre", new Color(0.62f, 0.43f, 0.30f))
             };
             Material roofMat = CreateBlockoutMaterial("FOB_Secondary_Roof_Terracotta", new Color(0.48f, 0.19f, 0.12f));
-            GameObject streets = new GameObject("Rues_et_Avenues");
-            streets.transform.SetParent(settlement.transform, false);
 
+            GameObject districtRoot = new GameObject("Quartiers");
+            districtRoot.transform.SetParent(settlement.transform, false);
+            Transform[] districts = new Transform[districtNames.Length];
+            for (int d = 0; d < districtNames.Length; d++)
+            {
+                GameObject district = new GameObject(districtNames[d]);
+                district.transform.SetParent(districtRoot.transform, false);
+                districts[d] = district.transform;
+            }
+
+            GameObject streets = new GameObject("Voirie_et_Boulevards");
+            streets.transform.SetParent(settlement.transform, false);
             for (int i = 0; i <= columns; i++)
             {
                 float x = centerX - width * 0.5f + i * width / columns;
-                CreateCityRoad(streets.transform, "Rue_Verticale_" + i,
-                    new Vector3(x, 0f, centerZ), new Vector3(10f, 0.8f, depth),
+                CreateCityRoad(streets.transform, "Avenue_" + (i + 1),
+                    new Vector3(x, 0f, centerZ), new Vector3(15f, 0.9f, depth),
                     roadMat, worldSizeX, worldSizeZ);
             }
             for (int i = 0; i <= rows; i++)
             {
                 float z = centerZ - depth * 0.5f + i * depth / rows;
-                CreateCityRoad(streets.transform, "Rue_Horizontale_" + i,
-                    new Vector3(centerX, 0f, z), new Vector3(width, 0.8f, 10f),
+                CreateCityRoad(streets.transform, "Boulevard_" + (i + 1),
+                    new Vector3(centerX, 0f, z), new Vector3(width, 0.9f, 15f),
                     roadMat, worldSizeX, worldSizeZ);
             }
 
-            GameObject buildings = new GameObject("Batiments");
-            buildings.transform.SetParent(settlement.transform, false);
             int index = 0;
             for (int row = 0; row < rows; row++)
             for (int col = 0; col < columns; col++)
@@ -679,20 +695,25 @@ namespace FOBRiviera.EditorTools
                 float cellZ = depth / rows;
                 float x = centerX - width * 0.5f + (col + 0.5f) * cellX;
                 float z = centerZ - depth * 0.5f + (row + 0.5f) * cellZ;
-                float buildingWidth = cellX * 0.48f;
-                float buildingDepth = cellZ * 0.48f;
-                float height = 8f + ((row * 7 + col * 11) % 4) * 3f;
+                int districtIndex = Mathf.Clamp((row * districtNames.Length) / rows, 0, districtNames.Length - 1);
+                float buildingWidth = cellX * 0.52f;
+                float buildingDepth = cellZ * 0.52f;
+                float height = 9f + ((row * 7 + col * 11) % 5) * 3f;
+                if (settlementName.Contains("Port-Azur") && (districtIndex == 8 || districtIndex == 9))
+                    height = 12f + ((row + col) % 4) * 4f;
+                if (settlementName.Contains("Mont-Roc"))
+                    height = 7f + ((row + col) % 3) * 2f;
 
                 GameObject building = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                building.name = "Maison_" + (++index).ToString("000");
-                building.transform.SetParent(buildings.transform, false);
+                building.name = "Batiment_" + (++index).ToString("000");
+                building.transform.SetParent(districts[districtIndex], false);
                 float ground = GetTerrainSurfaceY(worldParent, x, z, EvaluateElevation(x, z, worldSizeX, worldSizeZ));
                 building.transform.position = new Vector3(x, ground + height * 0.5f, z);
                 building.transform.localScale = new Vector3(buildingWidth, height, buildingDepth);
                 building.GetComponent<Renderer>().sharedMaterial = buildingMats[index % buildingMats.Length];
 
                 GameObject roof = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                roof.name = "Toit_Tuile";
+                roof.name = "Toiture_Tuiles";
                 roof.transform.SetParent(building.transform, false);
                 roof.transform.localPosition = new Vector3(0f, 0.53f, 0f);
                 roof.transform.localScale = new Vector3(1.04f, 0.08f, 1.04f);
@@ -702,6 +723,21 @@ namespace FOBRiviera.EditorTools
                 Collider buildingCollider = building.GetComponent<Collider>();
                 if (buildingCollider != null) Object.DestroyImmediate(buildingCollider);
             }
+
+            // Give each named district a clear planning centre for future services,
+            // shops, housing lots, events and purchasable land.
+            for (int d = 0; d < districts.Length; d++)
+            {
+                float districtZ = centerZ - depth * 0.5f + ((d + 0.5f) / districts.Length) * depth;
+                GameObject anchor = new GameObject("Centre_de_quartier");
+                anchor.transform.SetParent(districts[d], false);
+                float anchorY = GetTerrainSurfaceY(worldParent, centerX, districtZ,
+                    EvaluateElevation(centerX, districtZ, worldSizeX, worldSizeZ));
+                anchor.transform.position = new Vector3(centerX, anchorY, districtZ);
+            }
+
+            Debug.Log("FOB RIVIERA: " + settlementName + " generated with " + districtNames.Length +
+                " named districts, " + (columns * rows) + " building blockouts and a road grid.");
         }
 
         private static float FindSettlementSite(float centerX, float inlandOffset, float width, float depth,
