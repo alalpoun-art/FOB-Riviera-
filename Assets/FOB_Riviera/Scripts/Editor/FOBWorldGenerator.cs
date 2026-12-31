@@ -218,13 +218,7 @@ namespace FOBRiviera.EditorTools
             // A varied Mediterranean shoreline: broad bays and headlands plus
             // smaller irregular coves. The noise is deterministic, so all tiles
             // share the exact same coastline at their borders.
-            float coastBroad = FractalNoise(x + 8300f, z - 12600f, 0.000045f, 4, 2.0f, 0.52f) - 0.5f;
-            float coastDetail = FractalNoise(x - 21400f, z + 9700f, 0.00016f, 3, 2.1f, 0.5f) - 0.5f;
-            float coastLine = 0.145f
-                + 0.030f * Mathf.Sin(nx * 9.0f)
-                + 0.018f * Mathf.Sin(nx * 22f + 1.1f)
-                + coastBroad * 0.085f
-                + coastDetail * 0.022f;
+            float coastLine = EvaluateCoastLine(x, z, worldX, worldZ);
             float inland = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(coastLine - 0.014f, coastLine + 0.105f, nz));
 
             float broad = FractalNoise(x + 12000f, z - 8000f, 0.000035f, 5, 2.0f, 0.52f);
@@ -260,11 +254,27 @@ namespace FOBRiviera.EditorTools
 
             if (nz < coastLine + 0.018f)
             {
-                float shore = Mathf.InverseLerp(coastLine - 0.035f, coastLine + 0.018f, nz);
-                elevation = Mathf.Lerp(-105f, Mathf.Max(-4f, elevation * 0.38f), shore);
+                // A narrower, steeper coastal shelf gives the shoreline a more
+                // pronounced rocky-cliff profile instead of a very broad ramp.
+                float shore = Mathf.InverseLerp(coastLine - 0.012f, coastLine + 0.006f, nz);
+                float cliffVariation = FractalNoise(x + 4100f, z - 7300f, 0.00032f, 3, 2.0f, 0.5f);
+                float cliffTop = Mathf.Max(18f, elevation * 0.48f + cliffVariation * 28f);
+                elevation = Mathf.Lerp(-105f, cliffTop, shore);
             }
 
             return Mathf.Clamp(elevation, -120f, 2200f);
+        }
+
+        private static float EvaluateCoastLine(float x, float z, float worldX, float worldZ)
+        {
+            float nx = x / worldX;
+            float coastBroad = FractalNoise(x + 8300f, z - 12600f, 0.000045f, 4, 2.0f, 0.52f) - 0.5f;
+            float coastDetail = FractalNoise(x - 21400f, z + 9700f, 0.00016f, 3, 2.1f, 0.5f) - 0.5f;
+            return 0.145f
+                + 0.030f * Mathf.Sin(nx * 9.0f)
+                + 0.018f * Mathf.Sin(nx * 22f + 1.1f)
+                + coastBroad * 0.085f
+                + coastDetail * 0.022f;
         }
 
         private static TerrainLayer CreateSurfaceLayer(string layerName, Color darkColor, Color lightColor, float tileSize)
@@ -328,10 +338,8 @@ namespace FOBRiviera.EditorTools
                     float worldX = tileOriginX + u * tileSizeX;
                     float nx = worldX / 150000f;
                     float nz = worldZ / 150000f;
-                    float estimatedShoreline = 0.145f
-                        + 0.030f * Mathf.Sin(nx * 9.0f)
-                        + 0.018f * Mathf.Sin(nx * 22f + 1.1f);
-                    float shoreBand = Mathf.Clamp01(1f - Mathf.Abs(nz - estimatedShoreline) / 0.045f);
+                    float estimatedShoreline = EvaluateCoastLine(worldX, worldZ, 150000f, 150000f);
+                    float shoreBand = Mathf.Clamp01(1f - Mathf.Abs(nz - estimatedShoreline) / 0.012f);
                     float coastalSand = shoreBand
                         * Mathf.Clamp01(1f - Mathf.Abs(elevation - 12f) / 30f)
                         * (1f - Mathf.Clamp01(slope / 18f));
