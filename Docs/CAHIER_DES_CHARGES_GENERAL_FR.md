@@ -1,5 +1,5 @@
 # FOB RIVIERA — Cahier des charges général
-Version 0.1 — 31 décembre 2026
+Version 0.2 — 31 décembre 2026
 
 ## 1. Vision du projet
 FOB RIVIERA est un jeu d'action et d'exploration en monde ouvert, à l'ambiance réaliste, situé dans une région fictive inspirée de la Côte d'Azur. Le joueur doit pouvoir explorer librement les villes, villages, campagnes, littoraux et espaces maritimes, conduire différents véhicules, développer ses activités et acquérir des propriétés.
@@ -43,15 +43,75 @@ Objectifs à développer progressivement :
 - activités et événements locaux.
 
 ## 4. Personnage et contrôles
+### 4.1 Contrôles et animations
 - Déplacement à pied : marche, course, saut et collisions.
 - Caméra troisième personne configurable.
 - Interactions contextuelles.
-- Animations : locomotion, arrêt, saut, interaction et transitions.
-- Personnalisation du personnage : apparence, vêtements et accessoires.
+- Animations : locomotion, arrêt, saut, atterrissage, interaction et transitions.
 - Commandes clavier/souris, manette et commandes tactiles.
 - Interface et commandes adaptées à la taille de l'écran.
 
-Critères de validation : pas de traversée du sol, caméra stable, commandes cohérentes et performances acceptables.
+### 4.2 Création complète du personnage
+Le jeu doit proposer un véritable menu de création de personnage, accessible avant le début de l'aventure, avec aperçu 3D en temps réel. Le premier modèle de référence à préparer sera un homme réaliste. Le système devra ensuite proposer plusieurs personnages prédéfinis, masculins et féminins.
+
+**Identité et apparence**
+- choix du sexe / modèle masculin ou féminin ;
+- sélection de personnages prédéfinis avec apparences distinctes ;
+- prénom et nom du personnage ;
+- âge apparent ;
+- personnalisation du visage : forme générale, mâchoire, menton, nez, oreilles, yeux et sourcils ;
+- couleur des yeux, teint et détails de peau ;
+- barbe, moustache et pilosité ;
+- cicatrices, grains de beauté et tatouages.
+
+**Morphologie**
+- taille et corpulence ;
+- largeur des épaules, poitrine, taille et hanches ;
+- proportions des bras et des jambes ;
+- musculature et posture ;
+- réglages encadrés pour conserver des proportions et des animations compatibles.
+
+**Cheveux et pilosité**
+- choix de coiffures variées : courtes, longues, bouclées, crépues et autres styles ;
+- couleurs, mèches et dégradés ;
+- choix et réglage de la barbe et de la moustache.
+
+**Vêtements et accessoires**
+- hauts, pantalons, shorts, sous-vêtements, chaussures, vestes et manteaux ;
+- lunettes, casquettes, chapeaux, bijoux, montres, sacs et autres accessoires ;
+- choix des couleurs et variantes lorsque les éléments le permettent ;
+- possibilité de changer les vêtements indépendamment du corps et du visage.
+
+**Personnalité et voix**
+- choix d'une voix et de sa tonalité ;
+- traits de personnalité et style de vie, si ces choix ont des conséquences définies dans le gameplay ;
+- origine fictive ou biographie facultative, sans imposer de caractéristique au joueur.
+
+**Aperçu, sauvegarde et modification**
+- aperçu 3D du personnage avec rotation à 360 degrés ;
+- zoom sur le visage et le corps ;
+- aperçu des vêtements et accessoires ;
+- plusieurs emplacements de personnages sauvegardés ;
+- validation de la création avant de commencer l'aventure ;
+- possibilité de modifier ultérieurement certains éléments chez des professionnels ou dans des lieux adaptés du monde (coiffeur, boutique, salon spécialisé).
+
+### 4.3 Évolution physique pendant le jeu
+Prévoir, à développer et équilibrer :
+- prise et perte de poids selon des mécaniques de jeu clairement définies ;
+- développement ou diminution de la musculature selon les activités ;
+- vieillissement visuel si cette fonctionnalité est retenue ;
+- salissures, blessures et marques visuelles ;
+- évolution de l'apparence sans casser les vêtements, le squelette, les collisions ou les animations.
+
+### 4.4 Exigences techniques et validation
+- système modulaire permettant d'ajouter des modèles, coiffures, vêtements et accessoires sans refaire le menu ;
+- séparation entre données de personnalisation, modèle 3D, animations et interface ;
+- compatibilité à préparer pour PC, Android, iOS et une éventuelle adaptation aux consoles ;
+- contrôles et interface adaptés à chaque plateforme ;
+- sauvegarde fiable des choix de création ;
+- modèles 3D et animations à importer, configurer et tester dans Unity.
+
+Critères de validation : pas de traversée du sol, caméra stable, commandes cohérentes, animations raccordées, personnalisation visible correctement en jeu et performances acceptables. Les fonctionnalités décrites ici sont des objectifs à développer : elles ne sont pas considérées comme déjà réalisées.
 
 ## 5. Véhicules et transport
 Familles visées :
@@ -110,7 +170,8 @@ Le multijoueur est une possibilité à étudier dans une phase dédiée. Avant t
 - menus de véhicules et propriétés ;
 - paramètres graphiques, audio et commandes ;
 - sous-titres et options de lisibilité ;
-- interface tactile spécifique au mobile.
+- interface tactile spécifique au mobile ;
+- menu de création de personnage complet avec aperçu 3D.
 
 ## 11. Exigences techniques
 - architecture modulaire et maintenable ;
@@ -146,7 +207,8 @@ Le matériel cible doit inclure des configurations PC modestes ; les budgets de 
 - circulation et population ;
 - véhicules maritimes et aériens ;
 - immobilier avancé, construction et propriétés spéciales ;
-- météo, saisons et événements.
+- météo, saisons et événements ;
+- extension du catalogue de personnages, vêtements et options de personnalisation.
 
 ### Phase D — Portages
 - adaptation Android et iOS ;
