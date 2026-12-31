@@ -481,6 +481,10 @@ namespace FOBRiviera.EditorTools
 
             GameObject city = new GameObject("CITY_Belle-Rive_Blockout");
             city.transform.SetParent(worldParent, false);
+            // Keep the city root at the actual centre of its generated footprint.
+            // Geometry below is placed with explicit world coordinates.
+            city.transform.position = new Vector3(centerX,
+                EvaluateElevation(centerX, centerZ, worldSizeX, worldSizeZ), centerZ);
 
             Material roadMat = CreateBlockoutMaterial("FOB_BelleRive_Road", new Color(0.105f, 0.11f, 0.12f));
             Material plazaMat = CreateBlockoutMaterial("FOB_BelleRive_Plaza", new Color(0.58f, 0.54f, 0.44f));
