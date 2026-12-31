@@ -428,14 +428,35 @@ namespace FOBRiviera.EditorTools
 
         private static float GetBelleRiveCenterZ(float worldSizeX, float worldSizeZ)
         {
-            // Keep the entire 4.8 km city footprint on land while placing its
-            // southern edge roughly 1.5 km inland from the sampled shoreline.
+            // Sample the actual generated elevation profile across the full city width.
+            // Use the most landward shoreline point so no part of the 4.8 km footprint
+            // is placed offshore, then leave a short 300 m buffer behind the promenade.
             float centerX = worldSizeX * 0.24f;
-            float coastZ = EvaluateCoastLine(centerX, worldSizeZ * 0.18f, worldSizeX, worldSizeZ) * worldSizeZ;
-            float estimatedShoreZ = coastZ + worldSizeZ * 0.003f;
+            const float cityWidth = 6000f;
             const float cityDepth = 4800f;
-            const float inlandBuffer = 1500f;
-            return Mathf.Clamp(estimatedShoreZ + inlandBuffer + cityDepth * 0.5f,
+            const float inlandBuffer = 300f;
+            float maxShoreZ = 0f;
+            const int samplesAcross = 25;
+            const int samplesAlong = 600;
+
+            for (int i = 0; i < samplesAcross; i++)
+            {
+                float x = centerX - cityWidth * 0.5f + i * (cityWidth / (samplesAcross - 1));
+                bool foundLand = false;
+                for (int step = 0; step <= samplesAlong; step++)
+                {
+                    float z = step * (worldSizeZ / samplesAlong);
+                    if (EvaluateElevation(x, z, worldSizeX, worldSizeZ) >= 2f)
+                    {
+                        maxShoreZ = Mathf.Max(maxShoreZ, z);
+                        foundLand = true;
+                        break;
+                    }
+                }
+                if (!foundLand) maxShoreZ = Mathf.Max(maxShoreZ, worldSizeZ * 0.18f);
+            }
+
+            return Mathf.Clamp(maxShoreZ + inlandBuffer + cityDepth * 0.5f,
                 cityDepth * 0.5f, worldSizeZ - cityDepth * 0.5f);
         }
 
