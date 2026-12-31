@@ -126,6 +126,7 @@ namespace FOBRiviera.EditorTools
                 CreateWater(worldRoot, config.worldSizeX, config.worldSizeZ);
                 CreateRegionAnchors(worldRoot, config.worldSizeX, config.worldSizeZ);
                 CreateBelleRive(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
+                CreateCoastalSettlements(worldRoot.transform, config.worldSizeX, config.worldSizeZ);
                 AssetDatabase.SaveAssets();
                 Selection.activeGameObject = worldRoot;
                 EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
@@ -608,6 +609,103 @@ namespace FOBRiviera.EditorTools
             CreateBelleRivePublicRealm(city.transform, centerX, centerZ, cityWidth, cityDepth, worldSizeX, worldSizeZ, roadMat);
             CreateBelleRiveWaterfront(city.transform, centerX, cityWidth, worldSizeX, worldSizeZ);
             Debug.Log("FOB RIVIERA: Belle-Rive blockout created with 192 buildings, sidewalks, pedestrian crossings and Mediterranean tree planting.");
+        }
+
+        private static void CreateCoastalSettlements(Transform worldParent, float worldSizeX, float worldSizeZ)
+        {
+            // Secondary towns and villages are placed from the generated coastline,
+            // not at arbitrary fixed Z coordinates. Each settlement is kept inland.
+            CreateSettlement(worldParent, "VILLE_Cap-Roselin", 0.075f, 5200f, 1900f, 1500f, 7, 5, worldSizeX, worldSizeZ);
+            CreateSettlement(worldParent, "VILLE_Baie-des-Pins", 0.425f, 5600f, 2100f, 1600f, 7, 5, worldSizeX, worldSizeZ);
+            CreateSettlement(worldParent, "VILLE_Port-Azur", 0.755f, 6200f, 2400f, 1800f, 8, 5, worldSizeX, worldSizeZ);
+            CreateSettlement(worldParent, "VILLE_Saint-Lys-des-Mers", 0.915f, 5000f, 1800f, 1400f, 6, 5, worldSizeX, worldSizeZ);
+            CreateSettlement(worldParent, "VILLAGE_Valcedre", 0.455f, 16500f, 1050f, 850f, 5, 4, worldSizeX, worldSizeZ);
+            CreateSettlement(worldParent, "VILLAGE_Vieux-Cedre", 0.615f, 19000f, 850f, 700f, 4, 4, worldSizeX, worldSizeZ);
+            CreateSettlement(worldParent, "VILLAGE_Mont-Roc", 0.825f, 22500f, 900f, 750f, 4, 4, worldSizeX, worldSizeZ);
+            Debug.Log("FOB RIVIERA: added 4 coastal towns and 3 inland villages, positioned from the generated shoreline.");
+        }
+
+        private static void CreateSettlement(Transform worldParent, string settlementName, float normalizedX,
+            float inlandOffset, float width, float depth, int columns, int rows, float worldSizeX, float worldSizeZ)
+        {
+            float centerX = normalizedX * worldSizeX;
+            float shoreZ = FindFirstCoastalLandZ(centerX, worldSizeX, worldSizeZ);
+            float centerZ = Mathf.Clamp(shoreZ + inlandOffset, depth * 0.5f + 100f, worldSizeZ - depth * 0.5f - 100f);
+
+            GameObject settlement = new GameObject(settlementName + "_Blockout");
+            settlement.transform.SetParent(worldParent, false);
+
+            Material roadMat = CreateBlockoutMaterial("FOB_Secondary_Town_Road", new Color(0.13f, 0.14f, 0.15f));
+            Material[] buildingMats =
+            {
+                CreateBlockoutMaterial("FOB_Secondary_Building_Cream", new Color(0.76f, 0.69f, 0.56f)),
+                CreateBlockoutMaterial("FOB_Secondary_Building_White", new Color(0.82f, 0.80f, 0.72f)),
+                CreateBlockoutMaterial("FOB_Secondary_Building_Ochre", new Color(0.62f, 0.43f, 0.30f))
+            };
+            Material roofMat = CreateBlockoutMaterial("FOB_Secondary_Roof_Terracotta", new Color(0.48f, 0.19f, 0.12f));
+            GameObject streets = new GameObject("Rues_et_Avenues");
+            streets.transform.SetParent(settlement.transform, false);
+
+            for (int i = 0; i <= columns; i++)
+            {
+                float x = centerX - width * 0.5f + i * width / columns;
+                CreateCityRoad(streets.transform, "Rue_Verticale_" + i,
+                    new Vector3(x, 0f, centerZ), new Vector3(10f, 0.8f, depth),
+                    roadMat, worldSizeX, worldSizeZ);
+            }
+            for (int i = 0; i <= rows; i++)
+            {
+                float z = centerZ - depth * 0.5f + i * depth / rows;
+                CreateCityRoad(streets.transform, "Rue_Horizontale_" + i,
+                    new Vector3(centerX, 0f, z), new Vector3(width, 0.8f, 10f),
+                    roadMat, worldSizeX, worldSizeZ);
+            }
+
+            GameObject buildings = new GameObject("Batiments");
+            buildings.transform.SetParent(settlement.transform, false);
+            int index = 0;
+            for (int row = 0; row < rows; row++)
+            for (int col = 0; col < columns; col++)
+            {
+                float cellX = width / columns;
+                float cellZ = depth / rows;
+                float x = centerX - width * 0.5f + (col + 0.5f) * cellX;
+                float z = centerZ - depth * 0.5f + (row + 0.5f) * cellZ;
+                float buildingWidth = cellX * 0.48f;
+                float buildingDepth = cellZ * 0.48f;
+                float height = 8f + ((row * 7 + col * 11) % 4) * 3f;
+
+                GameObject building = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                building.name = "Maison_" + (++index).ToString("000");
+                building.transform.SetParent(buildings.transform, false);
+                float ground = GetTerrainSurfaceY(worldParent, x, z, EvaluateElevation(x, z, worldSizeX, worldSizeZ));
+                building.transform.position = new Vector3(x, ground + height * 0.5f, z);
+                building.transform.localScale = new Vector3(buildingWidth, height, buildingDepth);
+                building.GetComponent<Renderer>().sharedMaterial = buildingMats[index % buildingMats.Length];
+
+                GameObject roof = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                roof.name = "Toit_Tuile";
+                roof.transform.SetParent(building.transform, false);
+                roof.transform.localPosition = new Vector3(0f, 0.53f, 0f);
+                roof.transform.localScale = new Vector3(1.04f, 0.08f, 1.04f);
+                roof.GetComponent<Renderer>().sharedMaterial = roofMat;
+                Collider roofCollider = roof.GetComponent<Collider>();
+                if (roofCollider != null) Object.DestroyImmediate(roofCollider);
+                Collider buildingCollider = building.GetComponent<Collider>();
+                if (buildingCollider != null) Object.DestroyImmediate(buildingCollider);
+            }
+        }
+
+        private static float FindFirstCoastalLandZ(float x, float worldSizeX, float worldSizeZ)
+        {
+            const int samples = 1200;
+            for (int i = 0; i <= samples; i++)
+            {
+                float z = i * (worldSizeZ / samples);
+                if (EvaluateElevation(x, z, worldSizeX, worldSizeZ) > 8f)
+                    return z;
+            }
+            return worldSizeZ * 0.20f;
         }
 
         private static void CreateCityRoad(Transform parent, string roadName, Vector3 center,
