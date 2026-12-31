@@ -1365,40 +1365,43 @@ namespace FOBRiviera.EditorTools
                 float parcelWidth = village ? 900f : 1450f;
                 float parcelDepth = village ? 720f : 1100f;
 
-                // These three settlements need their agricultural belts moved away
-                // from the previous unsuitable positions. Coastal farms are searched
-                // on the inland side of the shoreline; Mont-Roc is searched in lower,
-                // gentler mountain foothills rather than on steep high ground.
+                // Corrected agricultural corridors: coastal towns search inland (positive Z),
+                // while Mont-Roc searches lower foothills. Every parcel is validated across
+                // its footprint, not just at its centre, to prevent fields on cliffs or water.
                 Vector2[] directions;
                 if (name.Contains("Port-Azur"))
                 {
                     minRadius = 9000f;
-                    targetRadius = 14500f;
+                    targetRadius = 15500f;
+                    parcelWidth = 1250f;
+                    parcelDepth = 950f;
                     directions = new[] {
-                        new Vector2(-0.75f, 0.66f).normalized,
-                        new Vector2(0.75f, 0.66f).normalized,
-                        new Vector2(0.05f, 1f).normalized
+                        new Vector2(-0.58f, 0.82f).normalized,
+                        new Vector2(0.58f, 0.82f).normalized,
+                        new Vector2(0f, 1f)
                     };
                 }
                 else if (name.Contains("Saint-Lys"))
                 {
-                    minRadius = 8500f;
-                    targetRadius = 13500f;
+                    minRadius = 8000f;
+                    targetRadius = 14500f;
+                    parcelWidth = 1250f;
+                    parcelDepth = 950f;
                     directions = new[] {
-                        new Vector2(-0.8f, 0.6f).normalized,
-                        new Vector2(0.8f, 0.6f).normalized,
+                        new Vector2(-0.55f, 0.84f).normalized,
+                        new Vector2(0.55f, 0.84f).normalized,
                         new Vector2(0f, 1f)
                     };
                 }
                 else if (name.Contains("Mont-Roc"))
                 {
-                    minRadius = 4500f;
-                    targetRadius = 7500f;
-                    parcelWidth = 1050f;
-                    parcelDepth = 850f;
+                    minRadius = 5000f;
+                    targetRadius = 9000f;
+                    parcelWidth = 950f;
+                    parcelDepth = 780f;
                     directions = new[] {
-                        new Vector2(-1f, 0.15f).normalized,
-                        new Vector2(1f, 0.15f).normalized,
+                        new Vector2(-1f, 0.18f).normalized,
+                        new Vector2(1f, 0.18f).normalized,
                         new Vector2(0f, -1f)
                     };
                 }
@@ -1414,40 +1417,88 @@ namespace FOBRiviera.EditorTools
                 GameObject area = new GameObject(name + "_Zones_Peripheriques");
                 area.transform.SetParent(root.transform, false);
 
-                // Search for three separate, flat parcels on suitable land.
-                // The three corrected settlements use their own search corridors.
                 System.Collections.Generic.List<Vector2> chosen = new System.Collections.Generic.List<Vector2>();
+                int createdForSettlement = 0;
                 for (int p = 0; p < directions.Length; p++)
                 {
                     float bestScore = float.MaxValue;
                     Vector2 bestPoint = Vector2.zero;
                     Vector2 desired = new Vector2(cx, cz) + directions[p] * targetRadius;
-                    for (float ox = -6000f; ox <= 6000f; ox += 900f)
-                    for (float oz = -6000f; oz <= 6000f; oz += 900f)
+
+                    // Wider, finer search so the result can move around unsuitable terrain.
+                    for (float ox = -10000f; ox <= 10000f; ox += 650f)
+                    for (float oz = -10000f; oz <= 10000f; oz += 650f)
                     {
                         Vector2 candidate = desired + new Vector2(ox, oz);
-                        if (candidate.x < 1200f || candidate.x > worldSizeX - 1200f ||
-                            candidate.y < 1200f || candidate.y > worldSizeZ - 1200f) continue;
+                        if (candidate.x < 2500f || candidate.x > worldSizeX - 2500f ||
+                            candidate.y < 2500f || candidate.y > worldSizeZ - 2500f) continue;
+
                         float coastZ = EvaluateCoastLine(candidate.x, candidate.y, worldSizeX, worldSizeZ) * worldSizeZ;
-                        if (!name.Contains("Mont-Roc") && candidate.y < coastZ + 3500f) continue;
-                        float elevation = EvaluateElevation(candidate.x, candidate.y, worldSizeX, worldSizeZ);
-                        float maxFarmElevation = name.Contains("Mont-Roc") ? 300f : 420f;
-                        if (elevation < 18f || elevation > maxFarmElevation) continue;
-                        float slope = Mathf.Abs(EvaluateElevation(candidate.x + 700f, candidate.y, worldSizeX, worldSizeZ) - elevation)
-                            + Mathf.Abs(EvaluateElevation(candidate.x - 700f, candidate.y, worldSizeX, worldSizeZ) - elevation)
-                            + Mathf.Abs(EvaluateElevation(candidate.x, candidate.y + 700f, worldSizeX, worldSizeZ) - elevation)
-                            + Mathf.Abs(EvaluateElevation(candidate.x, candidate.y - 700f, worldSizeX, worldSizeZ) - elevation);
-                        float maxFarmSlope = name.Contains("Mont-Roc") ? 95f : 125f;
-                        if (slope > maxFarmSlope) continue;
+                        if (!name.Contains("Mont-Roc") && candidate.y < coastZ + 7000f) continue;
+
+                        float centreHeight = EvaluateElevation(candidate.x, candidate.y, worldSizeX, worldSizeZ);
+                        float minHeight = name.Contains("Mont-Roc") ? 25f : 20f;
+                        float maxHeight = name.Contains("Mont-Roc") ? 420f : 360f;
+                        if (centreHeight < minHeight || centreHeight > maxHeight) continue;
+
+                        // Test centre, corners and edge midpoints across the complete parcel.
+                        float halfW = parcelWidth * 0.5f;
+                        float halfD = parcelDepth * 0.5f;
+                        Vector2[] samples = {
+                            candidate,
+                            candidate + new Vector2(-halfW, -halfD),
+                            candidate + new Vector2(-halfW, halfD),
+                            candidate + new Vector2(halfW, -halfD),
+                            candidate + new Vector2(halfW, halfD),
+                            candidate + new Vector2(-halfW, 0f),
+                            candidate + new Vector2(halfW, 0f),
+                            candidate + new Vector2(0f, -halfD),
+                            candidate + new Vector2(0f, halfD)
+                        };
+                        float lowest = float.MaxValue;
+                        float highest = float.MinValue;
+                        bool allLand = true;
+                        foreach (Vector2 sample in samples)
+                        {
+                            if (sample.x < 1200f || sample.x > worldSizeX - 1200f ||
+                                sample.y < 1200f || sample.y > worldSizeZ - 1200f)
+                            { allLand = false; break; }
+                            float sampleCoast = EvaluateCoastLine(sample.x, sample.y, worldSizeX, worldSizeZ) * worldSizeZ;
+                            float h = EvaluateElevation(sample.x, sample.y, worldSizeX, worldSizeZ);
+                            if (h < 12f || (!name.Contains("Mont-Roc") && sample.y < sampleCoast + 4500f))
+                            { allLand = false; break; }
+                            lowest = Mathf.Min(lowest, h);
+                            highest = Mathf.Max(highest, h);
+                        }
+                        if (!allLand) continue;
+
+                        float reliefAcrossParcel = highest - lowest;
+                        float maxRelief = name.Contains("Mont-Roc") ? 32f : 24f;
+                        if (reliefAcrossParcel > maxRelief) continue;
+
                         bool tooClose = false;
                         foreach (Vector2 previous in chosen)
-                            if (Vector2.Distance(candidate, previous) < minRadius * 0.62f) tooClose = true;
+                            if (Vector2.Distance(candidate, previous) < minRadius) { tooClose = true; break; }
                         if (tooClose) continue;
-                        float score = Vector2.Distance(candidate, desired) + slope * 18f + Mathf.Abs(elevation - 85f) * 4f;
-                        if (score < bestScore) { bestScore = score; bestPoint = candidate; }
+
+                        float score = Vector2.Distance(candidate, desired)
+                            + reliefAcrossParcel * 95f
+                            + Mathf.Abs(centreHeight - (name.Contains("Mont-Roc") ? 160f : 75f)) * 5f;
+                        if (score < bestScore)
+                        {
+                            bestScore = score;
+                            bestPoint = candidate;
+                        }
                     }
-                    if (bestScore == float.MaxValue) continue;
+
+                    if (bestScore == float.MaxValue)
+                    {
+                        Debug.LogWarning("FOB RIVIERA: no suitable flat agricultural parcel found for " + name + " (parcel " + (p + 1) + "). No bad fallback placement was created.");
+                        continue;
+                    }
+
                     chosen.Add(bestPoint);
+                    createdForSettlement++;
                     float ground = GetTerrainSurfaceY(worldRoot, bestPoint.x, bestPoint.y,
                         EvaluateElevation(bestPoint.x, bestPoint.y, worldSizeX, worldSizeZ));
                     CreateValcedreBox(area.transform, "Parcelle_Agricole_" + (p + 1),
@@ -1469,7 +1520,9 @@ namespace FOBRiviera.EditorTools
                             tx, tz, worldSizeX, worldSizeZ, trunk, leaves);
                     }
                 }
-
+                Debug.Log("FOB RIVIERA: " + name + " agricultural belt placed with " + createdForSettlement +
+                    " terrain-validated flat parcels.");
+                
                 // Artisan activity is placed on a separate searched inland site.
                 Vector2 activityDesired = new Vector2(cx, cz) + new Vector2(1f, -0.35f).normalized * (targetRadius + 2500f);
                 bool activityCreated = false;
