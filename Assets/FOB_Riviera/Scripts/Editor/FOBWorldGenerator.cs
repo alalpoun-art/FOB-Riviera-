@@ -303,7 +303,10 @@ namespace FOBRiviera.EditorTools
             // Broad land extension around Belle-Rive: shift the shoreline
             // seaward locally so the full urban footprint has continuous land.
             float belleRiveExtension = Mathf.Exp(-Mathf.Pow((nx - 0.24f) / 0.052f, 2f));
-            return naturalCoast - 0.040f * belleRiveExtension;
+            // Positive offset moves the shoreline seaward (toward lower Z),
+            // expanding continuous land beneath Belle-Rive instead of cutting bays
+            // through its urban footprint.
+            return naturalCoast + 0.055f * belleRiveExtension;
         }
 
         private static TerrainLayer CreateSurfaceLayer(string layerName, Color darkColor, Color lightColor, float tileSize)
