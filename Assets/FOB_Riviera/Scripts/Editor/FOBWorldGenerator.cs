@@ -474,28 +474,68 @@ namespace FOBRiviera.EditorTools
                 districtRoots[d] = district.transform;
             }
 
+            Material roofMat = CreateBlockoutMaterial("FOB_BelleRive_Roof_Terracotta", new Color(0.48f, 0.19f, 0.12f));
+            Material windowMat = CreateBlockoutMaterial("FOB_BelleRive_Window_Glass", new Color(0.12f, 0.25f, 0.30f));
+            Material balconyMat = CreateBlockoutMaterial("FOB_BelleRive_Balcony", new Color(0.22f, 0.21f, 0.19f));
+
             int buildingIndex = 0;
-            for (int row = 0; row < 7; row++)
-            for (int col = 0; col < 8; col++)
+            const int rows = 12;
+            const int columns = 16;
+            for (int row = 0; row < rows; row++)
+            for (int col = 0; col < columns; col++)
             {
-                float jitterX = Mathf.Sin((row + 1) * (col + 2) * 1.7f) * 75f;
-                float jitterZ = Mathf.Cos((row + 3) * (col + 1) * 1.3f) * 65f;
-                float x = centerX - cityWidth * 0.5f + 390f + col * 740f + jitterX;
-                float z = centerZ - cityDepth * 0.5f + 360f + row * 650f + jitterZ;
-                int districtIndex = row <= 1 ? 0 : (row == 2 ? 1 : (row <= 4 ? 2 : 3));
-                float width = (districtIndex == 0 ? 190f : 250f) + ((row * 17 + col * 29) % 4) * 55f;
-                float depth = (districtIndex == 0 ? 175f : 210f) + ((row * 11 + col * 13) % 4) * 48f;
-                float height = 18f + ((row * 31 + col * 19) % 7) * 11f;
-                if (districtIndex == 0) height *= 1.22f;
-                if (districtIndex == 3) height *= 0.68f;
+                float cellX = cityWidth / columns;
+                float cellZ = cityDepth / rows;
+                float jitterX = Mathf.Sin((row + 1) * (col + 2) * 1.7f) * 35f;
+                float jitterZ = Mathf.Cos((row + 3) * (col + 1) * 1.3f) * 32f;
+                float x = centerX - cityWidth * 0.5f + (col + 0.5f) * cellX + jitterX;
+                float z = centerZ - cityDepth * 0.5f + (row + 0.5f) * cellZ + jitterZ;
+                int districtIndex = row <= 2 ? 0 : (row <= 4 ? 1 : (row <= 9 ? 2 : 3));
+                float width = Mathf.Min(cellX * 0.48f, 42f + ((row * 17 + col * 29) % 5) * 9f);
+                float depth = Mathf.Min(cellZ * 0.46f, 35f + ((row * 11 + col * 13) % 5) * 8f);
+                float height = 10f + ((row * 31 + col * 19) % 6) * 4.5f;
+                if (districtIndex == 0) height *= 1.18f;
+                if (districtIndex == 3) height *= 0.78f;
 
                 GameObject building = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                building.name = "Building_Blockout_" + (++buildingIndex).ToString("000");
+                building.name = "Building_" + (++buildingIndex).ToString("000");
                 building.transform.SetParent(districtRoots[districtIndex], false);
                 float ground = EvaluateElevation(x, z, worldSizeX, worldSizeZ);
                 building.transform.position = new Vector3(x, ground + height * 0.5f + 1.5f, z);
                 building.transform.localScale = new Vector3(width, height, depth);
                 building.GetComponent<Renderer>().sharedMaterial = buildingMats[(row + col) % buildingMats.Length];
+
+                // Simple roof cap and restrained facade details for the first architectural pass.
+                GameObject roof = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                roof.name = "Terracotta_Roof";
+                roof.transform.SetParent(building.transform, false);
+                roof.transform.localPosition = new Vector3(0f, 0.53f, 0f);
+                roof.transform.localScale = new Vector3(1.04f, 0.08f, 1.04f);
+                roof.GetComponent<Renderer>().sharedMaterial = roofMat;
+                Collider roofCollider = roof.GetComponent<Collider>();
+                if (roofCollider != null) Object.DestroyImmediate(roofCollider);
+
+                for (int w = 0; w < 2; w++)
+                {
+                    GameObject window = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    window.name = "Facade_Window_" + (w + 1);
+                    window.transform.SetParent(building.transform, false);
+                    window.transform.localPosition = new Vector3((w == 0 ? -0.22f : 0.22f), 0.05f, -0.505f);
+                    window.transform.localScale = new Vector3(0.13f, 0.20f, 0.012f);
+                    window.GetComponent<Renderer>().sharedMaterial = windowMat;
+                    Collider windowCollider = window.GetComponent<Collider>();
+                    if (windowCollider != null) Object.DestroyImmediate(windowCollider);
+                }
+
+                GameObject balcony = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                balcony.name = "Front_Balcony";
+                balcony.transform.SetParent(building.transform, false);
+                balcony.transform.localPosition = new Vector3(0f, -0.10f, -0.54f);
+                balcony.transform.localScale = new Vector3(0.48f, 0.035f, 0.12f);
+                balcony.GetComponent<Renderer>().sharedMaterial = balconyMat;
+                Collider balconyCollider = balcony.GetComponent<Collider>();
+                if (balconyCollider != null) Object.DestroyImmediate(balconyCollider);
+
                 Collider buildingCollider = building.GetComponent<Collider>();
                 if (buildingCollider != null) Object.DestroyImmediate(buildingCollider);
             }
@@ -521,7 +561,7 @@ namespace FOBRiviera.EditorTools
             Collider squareCollider = centralSquare.GetComponent<Collider>();
             if (squareCollider != null) Object.DestroyImmediate(squareCollider);
 
-            Debug.Log("FOB RIVIERA: Belle-Rive district blockout created: historic centre, commercial quarter, residential quarter, outer district, secondary lanes and 56 placeholder buildings.");
+            Debug.Log("FOB RIVIERA: Belle-Rive architectural blockout created with 192 buildings, terracotta roof caps, facade windows and balconies.");
         }
 
         private static void CreateCityRoad(Transform parent, string roadName, Vector3 center,
